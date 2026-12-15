@@ -166,6 +166,10 @@ class ProjectChangeMemoryTests(unittest.TestCase):
             self.assertEqual(json.loads((vault / "AI Memory" / "search-arguments.json").read_text(encoding="utf-8"))["task_name"], "Port memory")
             status = subprocess.run([sys.executable, "-B", str(SCRIPT), "--vault", str(vault), "status"], capture_output=True, text=True, timeout=30, env=environment, **hidden_process_options())
             self.assertEqual(json.loads(status.stdout), {"status": "ready", "obsidian": {"status": "available", "vault": "vault"}})
+            missing_root = subprocess.run([sys.executable, "-B", str(SCRIPT), "--vault", str(vault), "search", "--query", "retain"], capture_output=True, text=True, timeout=30, env=environment, **hidden_process_options())
+            self.assertEqual(missing_root.returncode, 2)
+            self.assertIn("--project-root", missing_root.stderr)
+            self.assertNotIn("Traceback", missing_root.stderr)
             for retired in (["record"], ["reconcile"], ["remove-invalid"], ["--store", str(vault), "status"]):
                 with self.subTest(arguments=retired):
                     rejected = subprocess.run([sys.executable, "-B", str(SCRIPT), *retired], capture_output=True, text=True, timeout=30, env=environment, **hidden_process_options())

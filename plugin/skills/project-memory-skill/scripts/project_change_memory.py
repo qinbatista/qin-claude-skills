@@ -403,6 +403,8 @@ def main():
     search_parser.add_argument("--session-id", default="", help=f"Defaults to {SESSION_ENVIRONMENT}")
     subparsers.add_parser("status")
     args = parser.parse_args()
+    if args.command == "search" and args.project_root is None and not args.all_projects:
+        parser.error("search needs --project-root (use --all-projects only for an explicit cross-project audit)")
     if args.command == "search":
         output = search_history(args.project_root, args.module, args.file, args.query, args.max_results, args.vault, args.task_name, args.session_id, args.task_group, args.all_projects)
     else:

@@ -22,7 +22,7 @@ RULES = """Qin Claude Skills {version} (plugin qin-claude-skills) standing rules
 - Follow project CLAUDE.md/AGENTS.md and the project AI index (skills/ai-index) before broad searching.
 - Task scratch goes in <project>/Cache/temp-<task>-<run>/ (workflow-skill) and is released after the verified result is reported.
 - UI or visual output (websites, PDF reports, documents, slides): workflow-skill's readable UI rules. Browser tests use the built-in browser; another browser only when the user names it. Device tests: physical device if available, else emulator/simulator without waiting.
-- Shared project memory is the Obsidian vault via project-memory-skill. Claude-only behavior feedback stays in Claude's own memory, never in the vault."""
+- Shared project memory is the Obsidian vault via project-memory-skill: recall the exact project before project work; before the final response of project work run its inline closeout (verified decisions, outcomes, failures, next steps). Claude-only behavior feedback stays in Claude's own memory, never in the vault."""
 
 
 def plugin_version():
