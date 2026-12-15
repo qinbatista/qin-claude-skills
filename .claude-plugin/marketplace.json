@@ -1,0 +1,11 @@
+{
+  "name": "qin-claude-skills",
+  "owner": { "name": "Qin" },
+  "plugins": [
+    {
+      "name": "qin-claude-skills",
+      "source": "./plugin",
+      "description": "Qin's general engineering Skills for Claude Code."
+    }
+  ]
+}

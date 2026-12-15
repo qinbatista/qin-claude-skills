@@ -1,0 +1,31 @@
+# Changelog
+
+All notable changes to this pack. Versions follow [semantic versioning](docs/COMPATIBILITY.md#version-policy);
+the top entry always equals `plugin/.claude-plugin/plugin.json`.
+
+## 1.0.0 - 2026-12-14
+
+First Claude Code edition, ported from `qin-codex-skills@6e0688b`. Verified with Claude Code 2.1.345.
+
+### Added
+- Claude Code plugin layout (`plugin/`) installed as the skills-dir plugin `qin-claude-skills@skills-dir`.
+- `tools/` installer, updater, status, rollback, uninstaller and `verify.py`; receipts and backups in `~/.claude/qin-skill-packs/`.
+- SessionStart hook with the standing Qin rules (about 350 tokens) plus AI-index and idle-Cache signals; replaces the Codex global AGENTS.md entry.
+- `qin-verifier` subagent for independent verification in a clean context.
+- Management: Claude Skills upgrade procedure, pack status and skill-root doctor.
+- Pack-level tests: structure, links, Codex isolation, hooks, installer.
+- Maintainer docs: architecture, authoring, compatibility, upgrade, Codex parity; README.zh.md.
+- Follows the shared qin-llm-wiki (no Claude edition): `tools/qin-llm-wiki.json` pins the verified version (1.3.1), `tools/status.py` reports the installed one, and `tools/verify.py` round-trips a throwaway vault with it.
+
+### Changed
+- All eight Skills: Claude frontmatter (`description` + `when_to_use`, English and Chinese triggers), `${CLAUDE_SKILL_DIR}` script paths, Claude session ids, Claude home resolution.
+- Shared Obsidian vault (qin-llm-wiki) access keeps the on-disk formats and locks; writes go through the vault runtime with a hashed Claude session key. Verified both ways against the original Codex scripts in a throwaway vault.
+- Git delivery: commit locally at once; push only when the user asks or the project declares push-on-verify.
+- Environment: `QIN_PROJECT_CACHE_ROOT`, `QIN_TASK_NAME`, `QIN_TASK_GROUP` and `CLAUDE_OBSIDIAN_VAULT` replace the Codex-prefixed variables.
+- `project_ai_index.py` accepts `CLAUDE.md`, `.claude/CLAUDE.md` or `AGENTS.md` as root guidance and never creates `AGENTS.md`.
+- The repository Python writing replay calls `claude -p` only with `--live` (explicit authorization).
+
+### Removed
+- Codex-only features: auth profiles, Codex SQLite access, chat titles/deletion helpers, global AGENTS.md installer, Codex marketplace sync, Codex bundled-runtime re-exec.
+- The local project-change store (`record`, `reconcile`, `remove-invalid`, `--store`) and `personal_memory replay`; durable history lives only in the vault.
+- Automatic Ending chats (`ending_conversation.py`, `ending_memory_launch.py`); closeout runs inline.
