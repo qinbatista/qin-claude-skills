@@ -1,0 +1,9 @@
+# Verify
+
+The [Ending migration guide](../../../plugin/skills/verify-skill/references/ending-lifecycle.md) routes old verification plans to active-task checks and inline closeout. Conversation and session operations stay user-managed in Claude Code; no helper deletes them as part of ordinary closure.
+
+Start at [SKILL.md](../../../plugin/skills/verify-skill/SKILL.md). [task_verification.py](../../../plugin/skills/verify-skill/scripts/task_verification.py) selects evidence for the active task. Report helpers such as [generate_test_pdf_report.py](../../../plugin/skills/verify-skill/scripts/generate_test_pdf_report.py) belong here only when the requested output needs them. The pack's [verifier agent](../../../plugin/agents/qin-verifier.md) runs delegated acceptance checks under the same rules.
+
+Verify owns evidence scope, test levels and acceptance. It does not create a later verification task, launch the whole project by default, or treat a quick/mock check as real acceptance. Retired Ending-verification entry points are compatibility boundaries, not the active workflow. Follow the [visual rubric](../../../plugin/skills/verify-skill/references/visual-verification-rubric.md) when visual assessment is in scope. The receiving domain owns its runtime and visual acceptance criteria.
+
+Read the [project testing Skill](../../../.claude/skills/testing-skill/SKILL.md) before new maintained tests or extended campaigns. Tests remain in `plugin/skills/verify-skill/tests/`; outcomes/caches stay in the project Cache run. Turn recurring code or agent failure modes into automated tests, linters, or typed checks rather than new prose; empirical multi-replicate LLM ablations follow Optimization's blinded ablation workflow within external-cost authorization. Product testing remains in the active task and is never delegated to Ending.

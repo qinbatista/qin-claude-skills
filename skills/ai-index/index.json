@@ -1,0 +1,776 @@
+{
+  "schema_version": 1,
+  "rules": {
+    "repository": "skills/ai-index/rules/repository.md",
+    "structure": "skills/ai-index/rules/structure.md",
+    "verification": "skills/ai-index/rules/verification.md",
+    "execution": "skills/ai-index/rules/execution.md",
+    "memory": "skills/ai-index/rules/memory.md"
+  },
+  "modules": [
+    {
+      "id": "task-analyze",
+      "summary": "Task goals, chat naming, action completion and final Skill reporting",
+      "document": "skills/ai-index/modules/task-analyze.md",
+      "sources": [
+        "plugin/skills/task-analyze-skill"
+      ],
+      "dependencies": [
+        {
+          "module": "management",
+          "reason": "Project start/finish needs the shared AI-index inspection and guarded update helper."
+        }
+      ]
+    },
+    {
+      "id": "workflow",
+      "summary": "Ready-work coordination, Git delivery and exact project Cache resource ownership",
+      "document": "skills/ai-index/modules/workflow.md",
+      "sources": [
+        "plugin/skills/workflow-skill"
+      ],
+      "dependencies": [
+        {
+          "module": "code",
+          "reason": "Subprocess or platform changes use the shared hidden-process and compatibility contract."
+        },
+        {
+          "module": "project-memory",
+          "reason": "Scoped memory closure and explicit-only conversation utility policy belong to Project Memory."
+        }
+      ],
+      "code_targets": [
+        {
+          "id": "cache-retention-update",
+          "file": "plugin/skills/workflow-skill/scripts/task_cache_cleanup.py",
+          "symbol": "touch_run",
+          "anchor": "def touch_run(project_root, task_id, run_root, *, artifact_root=None, state=\"working\", reason=None):",
+          "summary": "Update exact owned run; retain only planned necessary files and reject extra scratch; verify final output hashes before completion. See the cache-retention-contract-test route."
+        },
+        {
+          "id": "cache-retention-release",
+          "file": "plugin/skills/workflow-skill/scripts/task_cache_cleanup.py",
+          "symbol": "release_retention",
+          "anchor": "def release_retention(project_root, task_id, run_root, *, run_id, expected_identity, reason,",
+          "summary": "Retire exact owner-released retention only after unchanged identity and native consumers."
+        },
+        {
+          "id": "cache-consumer-probe",
+          "file": "plugin/skills/workflow-skill/scripts/task_cache_cleanup.py",
+          "symbol": "probe_activity",
+          "anchor": "def probe_activity(path, *, deadline=None):",
+          "summary": "Read native open-handle inventory and process references with exact directory boundaries; use Windows member PID queries and readable process arguments, suppress repeated Darwin observers and fail closed on incomplete native probes.",
+          "related": [
+            {
+              "module": "workflow",
+              "target": "cache-native-consumer-test",
+              "reason": "Exercises a real held file and release after the native consumer closes."
+            }
+          ]
+        },
+        {
+          "id": "cache-windows-consumer-probe",
+          "file": "plugin/skills/workflow-skill/scripts/task_cache_cleanup.py",
+          "symbol": "_windows_native_consumers",
+          "anchor": "def _windows_native_consumers(path, deadline):",
+          "summary": "Query native open PIDs for each owned Windows member and readable process arguments within the checkpoint budget; return an active owner or a clear result."
+        },
+        {
+          "id": "cache-lsof-preflight",
+          "file": "plugin/skills/workflow-skill/scripts/task_cache_cleanup.py",
+          "symbol": "_lsof_preflight",
+          "anchor": "def _lsof_preflight(ps, *, deadline=None):",
+          "summary": "Use bounded Darwin metadata to suppress kernel-stuck lsof; ignore unrelated process states and keep unknown observer states pending."
+        },
+        {
+          "id": "cache-checkpoint-record",
+          "file": "plugin/skills/workflow-skill/scripts/task_cache_cleanup.py",
+          "symbol": "_sweep_record",
+          "anchor": "def _sweep_record(record_path, base, task_id, current_run, apply, now, deadline):",
+          "summary": "Release completed runs immediately. Recheck producer, consumers, activity, output handoff and user holds for abandoned runs at 24 idle hours."
+        },
+        {
+          "id": "artifact-allocation",
+          "file": "plugin/skills/workflow-skill/scripts/task_artifact_paths.py",
+          "symbol": "resolve_task_artifact_root",
+          "anchor": "def resolve_task_artifact_root(",
+          "summary": "Create registered project Cache runs after owner, backup and Git checks. Refuse agent-client storage before creating any directories."
+        },
+        {
+          "id": "cache-git-isolation",
+          "file": "plugin/skills/workflow-skill/scripts/task_artifact_paths.py",
+          "symbol": "verify_cache_git",
+          "anchor": "def verify_cache_git(project_root: str | Path, path: str | Path) -> None:",
+          "summary": "Check an exact project Cache path from its nearest Git owner with relative arguments and a short Windows subprocess working directory."
+        },
+        {
+          "id": "cache-project-checkpoint",
+          "file": "plugin/skills/workflow-skill/scripts/task_cache_cleanup.py",
+          "symbol": "checkpoint",
+          "anchor": "def checkpoint(project_root, task_id, *, artifact_root=None, phase=\"start\", current_run=None, obsolete_runs=(), apply=False, budget_seconds=30, requested_only=False, refresh_index=True):",
+          "summary": "Process exact owners and completed or resumable deletions first. Resolve registered Cache aliases by native identity and report exact closure within the project budget."
+        },
+        {
+          "id": "cache-multi-project-sweep",
+          "file": "plugin/skills/workflow-skill/scripts/task_cache_cleanup.py",
+          "symbol": "sweep",
+          "anchor": "def sweep(project_roots, task_id, *, apply=False, budget_seconds=30):",
+          "summary": "Run guarded checkpoints for explicitly selected project identities."
+        },
+        {
+          "id": "cache-recent-task-inspection",
+          "file": "plugin/skills/workflow-skill/scripts/task_cache_cleanup.py",
+          "symbol": "inspect_run",
+          "anchor": "def inspect_run(project_root, task_id, run_root, *, budget_seconds=30):",
+          "summary": "Inspect an exact run from a recent task receipt after the startup countdown. Read native consumer and eligibility results without writing or deleting."
+        },
+        {
+          "id": "cache-retention-contract-test",
+          "file": "plugin/skills/workflow-skill/tests/test_task_cache_cleanup.py",
+          "symbol": "TaskCacheCleanupTests.test_retention_requires_reason_and_expires_with_inactivity",
+          "anchor": "def test_retention_requires_reason_and_expires_with_inactivity(self):",
+          "summary": "Require a concrete task-retention reason; expire unused task runs after 24 hours while preserving unknown producers and malformed records."
+        },
+        {
+          "id": "cache-native-consumer-test",
+          "file": "plugin/skills/workflow-skill/tests/test_task_cache_cleanup.py",
+          "symbol": "TaskCacheCleanupTests.test_real_open_file_and_process_reference_are_protected",
+          "anchor": "def test_real_open_file_and_process_reference_are_protected(self):",
+          "summary": "Use a real native open file independent of argv/cwd and verify deletion remains blocked until closure."
+        },
+        {
+          "id": "cache-cleanup-base",
+          "file": "plugin/skills/workflow-skill/scripts/task_cache_cleanup.py",
+          "symbol": "_cleanup_base",
+          "anchor": "def _cleanup_base(project, artifact_root=None):",
+          "summary": "Admit only an existing exact-project legacy ledger for cleanup; new allocation remains project Cache."
+        },
+        {
+          "id": "cache-volume-identity",
+          "file": "plugin/skills/workflow-skill/scripts/task_cache_cleanup.py",
+          "symbol": "_record_identity_matches",
+          "anchor": "def _record_identity_matches(path, record):",
+          "summary": "Accept an unchanged inode after device renumbering only with its original native volume UUID."
+        },
+        {
+          "id": "cache-native-lock",
+          "file": "plugin/skills/workflow-skill/scripts/task_cache_cleanup.py",
+          "symbol": "_lock",
+          "anchor": "def _lock(path):",
+          "summary": "Use bounded native locks and exact legacy-marker interoperability; recover proven dead writers without bypassing live or unknown owners."
+        },
+        {
+          "id": "cache-process-identity",
+          "file": "plugin/skills/workflow-skill/scripts/task_cache_cleanup.py",
+          "symbol": "_process_identity",
+          "anchor": "def _process_identity(pid, deadline=None):",
+          "summary": "Match a live producer to its original native creation identity; preserve inaccessible processes and legacy unknown identities."
+        },
+        {
+          "id": "cache-deletion-proof",
+          "file": "plugin/skills/workflow-skill/scripts/task_cache_cleanup.py",
+          "symbol": "_write_deletion_plan",
+          "anchor": "def _write_deletion_plan(record_path, record, snapshot):",
+          "summary": "Persist bounded compressed original ownership and member/change identities before the first deletion."
+        },
+        {
+          "id": "cache-deletion-resume",
+          "file": "plugin/skills/workflow-skill/scripts/task_cache_cleanup.py",
+          "symbol": "_remaining_deletion",
+          "anchor": "def _remaining_deletion(path, original, deadline, registry=None):",
+          "summary": "Admit only the unchanged remaining subset of the original deletion proof; use native Windows change time and reject new or modified inputs."
+        },
+        {
+          "id": "cache-descendant-lifecycle",
+          "file": "plugin/skills/workflow-skill/scripts/task_cache_cleanup.py",
+          "symbol": "_snapshot",
+          "anchor": "def _snapshot(path, deadline=None, *, include_ctime=False, registry=None):",
+          "summary": "Inventory unchanged members and refuse parent deletion while an independently registered descendant remains unclosed."
+        },
+        {
+          "id": "cache-producer-scope",
+          "file": "plugin/skills/workflow-skill/scripts/task_artifact_paths.py",
+          "symbol": "task_artifact_scope",
+          "anchor": "def task_artifact_scope(project_root, task_id, *, borrowed_root=None):",
+          "summary": "Close an owned registered run on every exit, preserve borrowed owners and surface closure failures without hiding the original error."
+        },
+        {
+          "id": "cache-remote-owner-review",
+          "file": "plugin/skills/workflow-skill/scripts/task_cache_cleanup.py",
+          "symbol": "_remote_owner_review",
+          "anchor": "def _remote_owner_review(cache, project):",
+          "summary": "Inventory only direct remote Cache names for native owner review; exclude the operational registry and never infer retention, synchronization or deletion authority.",
+          "related": [
+            {
+              "module": "workflow",
+              "target": "cache-remote-owner-review-test",
+              "reason": "Proves discovery, scan and checkpoints expose candidates without deleting payloads and allocation bounds the diagnostic sample."
+            }
+          ]
+        },
+        {
+          "id": "cache-remote-owner-review-test",
+          "file": "plugin/skills/workflow-skill/tests/test_task_cache_cleanup.py",
+          "symbol": "TaskCacheCleanupTests.test_remote_prefix_requires_owner_review_without_adopting_or_deleting",
+          "anchor": "def test_remote_prefix_requires_owner_review_without_adopting_or_deleting(self):",
+          "summary": "Exercise real Cache directories, configuration and test payload preservation, direct-child-only inventory, registry exclusion and bounded allocation diagnostics."
+        },
+        {
+          "id": "cache-time-machine-exclusion",
+          "file": "plugin/skills/workflow-skill/scripts/task_artifact_paths.py",
+          "symbol": "_ensure_cache_backup_exclusion",
+          "anchor": "def _ensure_cache_backup_exclusion(cache: Path) -> None:",
+          "summary": "Verify native sticky exclusion on the unchanged local owner/ancestor, otherwise require native tmutil readback before payload writes; other hosts make no calls."
+        },
+        {
+          "id": "cache-current-refresh",
+          "file": "plugin/skills/workflow-skill/scripts/task_cache_cleanup.py",
+          "symbol": "_refresh_cache_index",
+          "anchor": "def _refresh_cache_index(project):",
+          "summary": "Refresh an established current Cache operations index after registration and cleanup; never bootstrap or delete payloads."
+        },
+        {
+          "id": "cache-native-mount-table",
+          "file": "plugin/skills/workflow-skill/scripts/task_cache_cleanup.py",
+          "symbol": "_macos_mounts",
+          "anchor": "def _macos_mounts():",
+          "summary": "Read Darwin current mount identities with MNT_NOWAIT; classify only verified disjoint SMB warnings without waiting on network I/O."
+        },
+        {
+          "id": "cache-native-sticky-exclusion",
+          "file": "plugin/skills/workflow-skill/scripts/task_artifact_paths.py",
+          "symbol": "_native_sticky_excluded",
+          "anchor": "def _native_sticky_excluded(cache: Path) -> bool:",
+          "summary": "Verify exact native sticky backup exclusion metadata on unchanged link-free owner or ancestor before using backupd queries."
+        },
+        {
+          "id": "cache-unit-plan",
+          "file": "plugin/skills/workflow-skill/scripts/task_cache_cleanup.py",
+          "symbol": "plan_run",
+          "anchor": "def plan_run(project_root, task_id, run_root, plan, *, artifact_root=None):",
+          "summary": "Bind per-unit delete-all scratch, final owner/hash destinations and exact necessary retained inputs before work."
+        },
+        {
+          "id": "cache-child-environment",
+          "file": "plugin/skills/workflow-skill/scripts/task_artifact_paths.py",
+          "symbol": "task_artifact_environment",
+          "anchor": "def task_artifact_environment(",
+          "summary": "Bind temporary and package cache paths to the run and suppress child bytecode in source and installed Skills."
+        },
+        {
+          "id": "cache-cli-command",
+          "file": "plugin/skills/workflow-skill/scripts/task_artifact_paths.py",
+          "symbol": "run_task_command",
+          "anchor": "def run_task_command(project_root, task_id, command):",
+          "summary": "Launch a disposable CLI with its cwd and caches inside its registered run, propagate its exit status and verify closure."
+        }
+      ]
+    },
+    {
+      "id": "code",
+      "summary": "General code philosophy, Python rules, state and side effects, and portable helper checks",
+      "document": "skills/ai-index/modules/code.md",
+      "sources": [
+        "plugin/skills/code-skill"
+      ],
+      "dependencies": [
+        {
+          "module": "verify",
+          "reason": "Consequential code changes require active-task evidence at the affected boundary."
+        },
+        {
+          "module": "workflow",
+          "reason": "Test/tool output and process resources need external ownership and cleanup."
+        }
+      ],
+      "code_targets": [
+        {
+          "id": "python-rule-guard",
+          "file": "plugin/skills/code-skill/scripts/code_rule_guard.py",
+          "symbol": "python_violations",
+          "anchor": "def python_violations(text):",
+          "summary": "Find Python direct-code violations while preserving valid patterns and documented semantic boundaries."
+        },
+        {
+          "id": "guard-git-scope",
+          "file": "plugin/skills/code-skill/scripts/qin_rule_guard_common.py",
+          "symbol": "git_added_lines",
+          "anchor": "def git_added_lines(path, reference):",
+          "summary": "Resolve actual changed lines for source checkers."
+        }
+      ]
+    },
+    {
+      "id": "verify",
+      "summary": "Active-task evidence planning and consequential-result acceptance",
+      "document": "skills/ai-index/modules/verify.md",
+      "sources": [
+        "plugin/skills/verify-skill",
+        "plugin/agents"
+      ],
+      "dependencies": [
+        {
+          "module": "testing-release",
+          "reason": "Test purpose, runner, level and release placement are registered by the project testing owner."
+        },
+        {
+          "module": "workflow",
+          "reason": "Evidence files and tool surfaces use task-bound resource ownership."
+        }
+      ]
+    },
+    {
+      "id": "prompt",
+      "summary": "Reusable prompt and durable AI-instruction contracts",
+      "document": "skills/ai-index/modules/prompt.md",
+      "sources": [
+        "plugin/skills/prompt-skill"
+      ],
+      "code_targets": [
+        {
+          "id": "action-completion-contract",
+          "file": "plugin/skills/prompt-skill/tests/test_prompt_contract.py",
+          "symbol": "PromptContractTests action completion cases",
+          "anchor": "def test_action_requests_require_delivery_and_recovery_before_stopping(self):",
+          "summary": "Locate the adjacent checks for upfront acceptance, recovery, limited questions and interim updates, evidenced blockers and verified delivery across execution entries."
+        },
+        {
+          "id": "completion-entry-points",
+          "file": "plugin/skills/prompt-skill/tests/test_prompt_contract.py",
+          "symbol": "PromptContractTests.test_completion_entry_points_keep_recovery_and_result_states_visible",
+          "anchor": "def test_completion_entry_points_keep_recovery_and_result_states_visible(self):",
+          "summary": "Check recovery and delivery through the actual entry point and its completion policy."
+        },
+        {
+          "id": "reporting-entry-points",
+          "file": "plugin/skills/prompt-skill/tests/test_prompt_contract.py",
+          "symbol": "PromptContractTests.test_skill_reporting_is_reachable_from_always_loaded_and_skill_entries",
+          "anchor": "def test_skill_reporting_is_reachable_from_always_loaded_and_skill_entries(self):",
+          "summary": "Check the reporting links from Workflow and the SessionStart hook rules to Task Analyze."
+        }
+      ]
+    },
+    {
+      "id": "optimization",
+      "summary": "Repeatable local execution, enforce-first agent-text auditing and blinded ablation, and measured optimization",
+      "document": "skills/ai-index/modules/optimization.md",
+      "sources": [
+        "plugin/skills/optimization-skill"
+      ],
+      "dependencies": [
+        {
+          "module": "management",
+          "reason": "Skill consolidation and reusable-tool changes follow the existing authoring owner."
+        },
+        {
+          "module": "verify",
+          "reason": "Measured improvement and behavior preservation need real comparable evidence."
+        }
+      ],
+      "code_targets": [
+        {
+          "id": "validate-script-cache",
+          "file": "plugin/skills/optimization-skill/scripts/skill_optimizer.py",
+          "symbol": "validate_script",
+          "anchor": "def validate_script(script_path: Path) -> list[str]:",
+          "summary": "Check Python in memory and bind native compiler output to the project task Cache."
+        },
+        {
+          "id": "task-temporary-root",
+          "file": "plugin/skills/optimization-skill/scripts/skill_optimizer.py",
+          "symbol": "_task_temporary_root",
+          "anchor": "def _task_temporary_root() -> Path | None:",
+          "summary": "Admit only an existing link-free project Cache task temporary directory from the environment."
+        },
+        {
+          "id": "agent-text-eval-inventory",
+          "file": "plugin/skills/optimization-skill/scripts/agent_text_eval.py",
+          "symbol": "inventory_repo",
+          "anchor": "def inventory_repo(repo_root: Path, *, include_globs: tuple[str, ...] = (), exclude_dirs: set[str] | None = None) -> dict[str, object]:",
+          "summary": "Inventory unstructured agent-facing files, exact UTF-8 byte sizes, broken local links, and duplicate rules."
+        },
+        {
+          "id": "agent-text-eval-blind",
+          "file": "plugin/skills/optimization-skill/scripts/agent_text_eval.py",
+          "symbol": "blind_runs",
+          "anchor": "def blind_runs(manifest_path: Path, output_dir: Path, *, seed: int | None = None, extra_redactions: tuple[str, ...] = ()) -> dict[str, object]:",
+          "summary": "Strip SHAs, branches, headers, host paths, Cache run paths, and condition labels into fail-closed judge packets."
+        },
+        {
+          "id": "agent-text-eval-scorecard",
+          "file": "plugin/skills/optimization-skill/scripts/agent_text_eval.py",
+          "symbol": "evaluate_scorecard",
+          "anchor": "def evaluate_scorecard(",
+          "summary": "Unblind grades and probes, enforce pre-registered prune rules, flag leaks and unopened docs, and group recurring failures."
+        }
+      ]
+    },
+    {
+      "id": "project-memory",
+      "summary": "Exact-project Obsidian knowledge shared with the Codex edition's vault schema, and inline closure with user-managed Claude Code sessions",
+      "document": "skills/ai-index/modules/project-memory.md",
+      "sources": [
+        "plugin/skills/project-memory-skill"
+      ],
+      "dependencies": [
+        {
+          "module": "workflow",
+          "reason": "Ending runs the resource audit through Workflow without taking over product verification."
+        },
+        {
+          "module": "management",
+          "reason": "Ending uses the same guarded project-only AI-index helper for residual guidance."
+        }
+      ],
+      "code_targets": [
+        {
+          "id": "vault-setup",
+          "file": "plugin/skills/project-memory-skill/scripts/obsidian_vault_setup.py",
+          "symbol": "ensure_vault",
+          "anchor": "def ensure_vault(*, vault=None, project_root=None, source=None, existing_only=False):",
+          "summary": "Resolve an existing vault; existing_only returns pending before any creation, generator or parent writes."
+        },
+        {
+          "id": "vault-setup-cli",
+          "file": "plugin/skills/project-memory-skill/scripts/obsidian_vault_setup.py",
+          "symbol": "main",
+          "anchor": "def main():",
+          "summary": "Expose --existing-only and retain structured pending status and nonzero CLI exit when no usable vault exists."
+        },
+        {
+          "id": "companion-owner-catalogs",
+          "file": "plugin/skills/project-memory-skill/scripts/project_change_memory.py",
+          "symbol": "_companion_owner_catalogs",
+          "anchor": "def _companion_owner_catalogs():",
+          "summary": "Read registered project owners only from the installed Unity companion pack under Claude's skills root."
+        }
+      ]
+    },
+    {
+      "id": "management",
+      "summary": "Skill authoring, automatic project indexes, Skill-directory repair, installed-pack status and release acceptance",
+      "document": "skills/ai-index/modules/management.md",
+      "sources": [
+        "plugin/skills/management-skill"
+      ],
+      "dependencies": [
+        {
+          "module": "testing-release",
+          "reason": "Publication needs the clean-clone gate and exact retained test/capability map."
+        },
+        {
+          "module": "workflow",
+          "reason": "Candidate output, quiet subprocesses and Git/resource delivery obey their common owner."
+        }
+      ],
+      "code_targets": [
+        {
+          "id": "index-route",
+          "file": "plugin/skills/management-skill/scripts/project_ai_index.py",
+          "symbol": "route_module",
+          "anchor": "def route_module(root, identifier=None, target=None, context_lines=12, *, project_scope=\"current\"):",
+          "summary": "Select a module menu or resolve one unique code anchor from bounded current source; return necessary relationship pointers without loading them."
+        },
+        {
+          "id": "index-validation",
+          "file": "plugin/skills/management-skill/scripts/project_ai_index.py",
+          "symbol": "validate_index",
+          "anchor": "def validate_index(root, overlay=None):",
+          "summary": "Validate existing or proposed guidance and paths without reading source bodies."
+        },
+        {
+          "id": "target-validation",
+          "file": "plugin/skills/management-skill/scripts/project_ai_index.py",
+          "symbol": "validate_code_targets",
+          "anchor": "def validate_code_targets(root, modules, overlay):",
+          "summary": "Validate bounded method navigation metadata, file ownership and explicit relationship targets; source anchor resolution belongs to route_module."
+        },
+        {
+          "id": "index-compression",
+          "file": "plugin/skills/management-skill/scripts/project_ai_index.py",
+          "symbol": "record_compression_target",
+          "anchor": "def record_compression_target(targets, relative, text, line_limit, character_limit=None, *, canonical_lines=0):",
+          "summary": "Report oversized guidance without writes, using physical lines, dense Markdown and canonical JSON size."
+        },
+        {
+          "id": "index-compression-test",
+          "file": "plugin/skills/management-skill/tests/test_project_ai_index.py",
+          "symbol": "ProjectAIIndexTests.test_compression_cli_detects_growth_and_clears_after_reviewed_apply",
+          "anchor": "def test_compression_cli_detects_growth_and_clears_after_reviewed_apply(self):",
+          "summary": "Exercise start and finish triggers, compact JSON, dense prose, reference exclusion and preserved routes after reviewed apply."
+        },
+        {
+          "id": "index-plan",
+          "file": "plugin/skills/management-skill/scripts/project_ai_index.py",
+          "symbol": "prepare_plan",
+          "anchor": "def prepare_plan(root, plan):",
+          "summary": "Bind a reviewed guidance plan to the project, source evidence and document preimages before guarded writes."
+        },
+        {
+          "id": "target-cli-test",
+          "file": "plugin/skills/management-skill/tests/test_project_ai_index.py",
+          "symbol": "ProjectAIIndexTests.test_code_target_cli_menu_selected_excerpt_and_moved_anchor",
+          "anchor": "def test_code_target_cli_menu_selected_excerpt_and_moved_anchor(self):",
+          "summary": "Exercise the real CLI menu, bounded excerpt, unopened related source and source relocation."
+        },
+        {
+          "id": "target-failure-test",
+          "file": "plugin/skills/management-skill/tests/test_project_ai_index.py",
+          "symbol": "ProjectAIIndexTests.test_code_target_cli_stale_unknown_and_bounded_failures",
+          "anchor": "def test_code_target_cli_stale_unknown_and_bounded_failures(self):",
+          "summary": "Require bounded failures for stale, ambiguous or oversized source, unknown targets and invalid context sizes."
+        },
+        {
+          "id": "target-metadata-test",
+          "file": "plugin/skills/management-skill/tests/test_project_ai_index.py",
+          "symbol": "ProjectAIIndexTests.test_code_target_metadata_rejects_unsafe_ownership_and_relations",
+          "anchor": "def test_code_target_metadata_rejects_unsafe_ownership_and_relations(self):",
+          "summary": "Reject unsafe paths, wrong owners and invalid code target relationships."
+        },
+        {
+          "id": "index-presence",
+          "file": "plugin/skills/management-skill/scripts/project_ai_index.py",
+          "symbol": "bootstrap_state",
+          "anchor": "def bootstrap_state(root):",
+          "summary": "Require first-bootstrap consent only when neither visible nor legacy index exists; existing partial indexes are repair cases."
+        },
+        {
+          "id": "index-directory",
+          "file": "plugin/skills/management-skill/scripts/project_ai_index.py",
+          "symbol": "index_directory",
+          "anchor": "def index_directory(root):",
+          "summary": "Select an existing visible project index before the legacy owner without reading content or recreating a hidden duplicate."
+        },
+        {
+          "id": "index-startup",
+          "file": "plugin/skills/management-skill/scripts/project_ai_index.py",
+          "symbol": "check_project",
+          "anchor": "def check_project(root, phase=\"start\", changed_paths=None, *, bootstrap_approved=False, project_scope=\"current\"):",
+          "summary": "Gate only the current task project; reference scope skips before index reads and prompts, while current missing indexes require first-bootstrap consent."
+        },
+        {
+          "id": "index-repair-test",
+          "file": "plugin/skills/management-skill/tests/test_project_ai_index.py",
+          "symbol": "ProjectAIIndexTests.test_existing_partial_index_is_repaired_without_another_bootstrap_question",
+          "anchor": "def test_existing_partial_index_is_repaired_without_another_bootstrap_question(self):",
+          "summary": "Exercise real CLI inspection and guarded repair of partial or malformed existing indexes without another bootstrap question."
+        },
+        {
+          "id": "regression-command-owner",
+          "file": "plugin/skills/management-skill/scripts/global_skill_regression_gate.py",
+          "symbol": "command_result",
+          "anchor": "def command_result(check_id: str, target: str, command: list[str], root: Path, timeout_seconds: int, replacements: dict[str, str]) -> dict[str, object]:",
+          "summary": "Give every regression command a direct registered Cache owner, bind TMP beneath it, and close it after success or timeout."
+        },
+        {
+          "id": "regression-candidate-owner",
+          "file": "plugin/skills/management-skill/scripts/global_skill_regression_gate.py",
+          "symbol": "candidate_layouts",
+          "anchor": "def candidate_layouts(project_root: Path, deployed_root: Path, managed_skills: list[str], *,",
+          "summary": "Use an exact borrowed publication run for shallow Windows layouts and short Git remote fixtures, or own a project Cache run; copy Cache ignore rules and close fixtures."
+        },
+        {
+          "id": "index-scope",
+          "file": "plugin/skills/management-skill/scripts/project_ai_index.py",
+          "symbol": "reference_project_result",
+          "anchor": "def reference_project_result(root, project_scope):",
+          "summary": "Validate current/reference scope and return a nonblocking reference skip shared by CLI and API entrypoints."
+        },
+        {
+          "id": "index-reference-test",
+          "file": "plugin/skills/management-skill/tests/test_project_ai_index.py",
+          "symbol": "ProjectAIIndexTests.test_reference_scope_skips_real_cli_prompts_routes_and_writes",
+          "anchor": "def test_reference_scope_skips_real_cli_prompts_routes_and_writes(self):",
+          "summary": "Run every reference CLI entrypoint against absent, partial and complete indexes without prompts, plan reads or writes; current scope retains its behavior."
+        },
+        {
+          "id": "test-default-temp-owner",
+          "file": "plugin/skills/management-skill/tests/test_project_cache_artifact_policy.py",
+          "symbol": "ProjectCacheTestCase.run",
+          "anchor": "class ProjectCacheTestCase(unittest.TestCase):",
+          "summary": "Bind default tempfile allocation and child TMP/TEMP/TMPDIR to the exact project Cache fixture and restore caller state on every exit."
+        },
+        {
+          "id": "cache-index-sync",
+          "file": "plugin/skills/management-skill/scripts/project_ai_index.py",
+          "symbol": "sync_cache_index",
+          "anchor": "def sync_cache_index(root, *, apply=False, project_scope=\"current\"):",
+          "summary": "Refresh the shallow Cache inventory, preserve remote declarations as review candidates and keep managed ignore blocks across LF and CRLF."
+        },
+        {
+          "id": "cache-index-test",
+          "file": "plugin/skills/management-skill/tests/test_project_ai_index.py",
+          "symbol": "ProjectAIIndexTests.test_cache_cli_refresh_tracks_current_owners_without_payload_deletion",
+          "anchor": "def test_cache_cli_refresh_tracks_current_owners_without_payload_deletion(self):",
+          "summary": "Exercise real CLI Cache refresh, remote review despite declared metadata, vanished owners and payload preservation."
+        },
+        {
+          "id": "cache-index-boundary-test",
+          "file": "plugin/skills/management-skill/tests/test_project_ai_index.py",
+          "symbol": "ProjectAIIndexTests.test_cache_inventory_rejects_policy_escape_and_never_follows_remote_payload",
+          "anchor": "def test_cache_inventory_rejects_policy_escape_and_never_follows_remote_payload(self):",
+          "summary": "Reject escaping owner paths and preserve direct-child-only remote inventories."
+        },
+        {
+          "id": "release-workflow-test",
+          "file": "plugin/skills/management-skill/tests/test_global_skill_regression_gate.py",
+          "symbol": "GlobalSkillRegressionGateTests.test_catalog_previews_steps_and_keeps_verification_in_task",
+          "anchor": "def test_catalog_previews_steps_and_keeps_verification_in_task(self):",
+          "summary": "Check active-task verification and inline closeout in the release policy."
+        },
+        {
+          "id": "index-root-guidance-test",
+          "file": "plugin/skills/management-skill/tests/test_project_ai_index.py",
+          "symbol": "ProjectAIIndexTests.test_agents_md_is_never_created_or_deleted_by_a_plan",
+          "anchor": "def test_agents_md_is_never_created_or_deleted_by_a_plan(self):",
+          "summary": "Refuse plans that create AGENTS.md or delete root guidance; CLAUDE.md carries a first pointer."
+        },
+        {
+          "id": "doctor-inspect",
+          "file": "plugin/skills/management-skill/scripts/skill_root_doctor.py",
+          "symbol": "inspect_root",
+          "anchor": "def inspect_root(skills_root=None, *, home=None):",
+          "summary": "Read-only scan of a Claude Skill root for broken links, duplicate names, undiscoverable Skills, invalid manifests and shadowed plugins."
+        },
+        {
+          "id": "doctor-apply",
+          "file": "plugin/skills/management-skill/scripts/skill_root_doctor.py",
+          "symbol": "apply_repairs",
+          "anchor": "def apply_repairs(report, backup_root=None):",
+          "summary": "Move only broken links and identical standalone duplicates into a verified backup with a manifest; refuse a backup inside the Skill root."
+        },
+        {
+          "id": "doctor-audit-test",
+          "file": "plugin/skills/management-skill/tests/test_skill_root_doctor.py",
+          "symbol": "SkillRootDoctorTests.test_audit_finds_every_problem_class_and_is_read_only",
+          "anchor": "def test_audit_finds_every_problem_class_and_is_read_only(self):",
+          "summary": "Build every problem class in an isolated Claude home and verify detection leaves the tree unchanged."
+        },
+        {
+          "id": "doctor-apply-test",
+          "file": "plugin/skills/management-skill/tests/test_skill_root_doctor.py",
+          "symbol": "SkillRootDoctorTests.test_apply_backs_up_only_deterministic_repairs_and_is_idempotent",
+          "anchor": "def test_apply_backs_up_only_deterministic_repairs_and_is_idempotent(self):",
+          "summary": "Verify deterministic repairs are backed up with a manifest, review cases stay, and a rerun moves nothing."
+        },
+        {
+          "id": "pack-status",
+          "file": "plugin/skills/management-skill/scripts/skill_pack_status.py",
+          "symbol": "pack_status",
+          "anchor": "def pack_status(target, home):",
+          "summary": "Report one installed pack's marker, receipt, drift since install, source match and backups without writing."
+        },
+        {
+          "id": "pack-digest-test",
+          "file": "plugin/skills/management-skill/tests/test_skill_root_doctor.py",
+          "symbol": "SkillPackStatusTests.test_digest_matches_the_pack_installer",
+          "anchor": "def test_digest_matches_the_pack_installer(self):",
+          "summary": "Keep the status digest identical to tools/packlib.py so drift reports match the installer."
+        }
+      ]
+    },
+    {
+      "id": "pack-release",
+      "summary": "Plugin manifest, marketplace catalog, local install/update/uninstall tools, SessionStart hook and public pack documents",
+      "document": "skills/ai-index/modules/pack-release.md",
+      "sources": [
+        "plugin/.claude-plugin",
+        ".claude-plugin",
+        "plugin/hooks",
+        "tools",
+        "docs",
+        "README.md",
+        "README.zh.md",
+        "CHANGELOG.md",
+        "CONTRIBUTING.md",
+        ".gitignore"
+      ],
+      "dependencies": [
+        {
+          "module": "testing-release",
+          "reason": "Installer, hook and isolation tests own behavior evidence for these tools."
+        },
+        {
+          "module": "management",
+          "reason": "Skill-root repair, pack status and the release gate inspect what these tools install."
+        }
+      ],
+      "code_targets": [
+        {
+          "id": "pack-install",
+          "file": "tools/packlib.py",
+          "symbol": "install",
+          "anchor": "def install(force=False, adopt=False, home=None):",
+          "summary": "Stage the payload, refuse unowned targets and duplicates, back up the previous copy, replace, read back the digest and write the receipt.",
+          "related": [
+            {
+              "module": "testing-release",
+              "target": "installer-lifecycle-test",
+              "reason": "Real install, update, rollback and uninstall cycle."
+            }
+          ]
+        },
+        {
+          "id": "hook-index-signal",
+          "file": "plugin/hooks/session_start.py",
+          "symbol": "index_signal",
+          "anchor": "def index_signal(root):",
+          "summary": "Report an existing project AI index unless root guidance already links it."
+        }
+      ]
+    },
+    {
+      "id": "testing-release",
+      "summary": "Project test registry, pack-level tests, tools/verify.py and release-gate coverage",
+      "document": "skills/ai-index/modules/testing-release.md",
+      "sources": [
+        ".claude/skills/testing-skill",
+        "tests"
+      ],
+      "dependencies": [
+        {
+          "module": "management",
+          "reason": "The capability catalog, candidate assembly and release gate have one maintained owner."
+        },
+        {
+          "module": "verify",
+          "reason": "The selected test level must actually support the acceptance claim."
+        },
+        {
+          "module": "pack-release",
+          "reason": "Pack-level installer and hook tests exercise the release tools and SessionStart hook."
+        }
+      ],
+      "code_targets": [
+        {
+          "id": "installer-lifecycle-test",
+          "file": "tests/test_installer.py",
+          "symbol": "InstallerTests.test_install_update_rollback_uninstall",
+          "anchor": "def test_install_update_rollback_uninstall(self):",
+          "summary": "Install, update, roll back and uninstall into an isolated Claude home with receipts and backups."
+        },
+        {
+          "id": "installer-refusal-test",
+          "file": "tests/test_installer.py",
+          "symbol": "InstallerTests.test_refuses_unowned_target_and_duplicates",
+          "anchor": "def test_refuses_unowned_target_and_duplicates(self):",
+          "summary": "Refuse an unowned target and duplicate Skill installations unless explicitly adopted or forced."
+        },
+        {
+          "id": "hook-index-test",
+          "file": "tests/test_hooks.py",
+          "symbol": "SessionStartHookTests.test_reports_index_and_idle_cache_runs",
+          "anchor": "def test_reports_index_and_idle_cache_runs(self):",
+          "summary": "Run the SessionStart hook against a project with an index and an idle Cache run."
+        },
+        {
+          "id": "isolation-test",
+          "file": "tests/test_isolation.py",
+          "symbol": "IsolationTests.test_no_codex_runtime_coupling",
+          "anchor": "def test_no_codex_runtime_coupling(self):",
+          "summary": "Reject runtime coupling to another agent client's home, Skill directories, variables or CLI in the payload."
+        }
+      ]
+    }
+  ]
+}

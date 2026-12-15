@@ -6,23 +6,47 @@ import re
 from pathlib import Path, PurePosixPath
 
 
-REGISTRY_RELATIVE_PATH = Path(".agents") / "skills" / "testing-skill" / "references" / "test-registry.json"
-PROJECT_TESTS_RELATIVE_PATH = Path(".agents") / "skills" / "testing-skill" / "tests"
+TESTING_SKILL_RELATIVE_PATH = Path(".claude") / "skills" / "testing-skill"
+REGISTRY_RELATIVE_PATH = TESTING_SKILL_RELATIVE_PATH / "references" / "test-registry.json"
+PROJECT_TESTS_RELATIVE_PATH = TESTING_SKILL_RELATIVE_PATH / "tests"
+# Packaged Skills keep their own tests beside their scripts: plugin/skills/<skill>/tests.
+SKILLS_RELATIVE_PATH = Path("plugin") / "skills"
 PURPOSE_PATTERN = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*\Z")
 
 
 def discovered_tests(project_root):
     tests = set()
-    for skill_dir in project_root.iterdir():
+    skills_root = project_root / SKILLS_RELATIVE_PATH
+    for skill_dir in sorted(skills_root.iterdir()) if skills_root.is_dir() else []:
         if skill_dir.is_dir() and (skill_dir / "SKILL.md").is_file():
             tests.update(path.relative_to(project_root).as_posix() for path in (skill_dir / "tests").rglob("test_*.py"))
     tests.update(path.relative_to(project_root).as_posix() for path in (project_root / PROJECT_TESTS_RELATIVE_PATH).rglob("test_*.py"))
     return tests
 
 
+def _skill_owner(project_root, path):
+    """Return the owning Skill of a Skill-native test path, or None for an external location."""
+    parts = path.parts
+    packaged = len(parts) >= 5 and parts[:2] == SKILLS_RELATIVE_PATH.parts and parts[3] == "tests"
+    if packaged and (project_root / SKILLS_RELATIVE_PATH / parts[2] / "SKILL.md").is_file():
+        return parts[2]
+    if tuple(parts[:4]) == PROJECT_TESTS_RELATIVE_PATH.parts:
+        return "testing-skill"
+    return None
+
+
+def inventory_drift(project_root, registry):
+    """Split registry/file disagreement into registered-but-missing and present-but-unregistered paths."""
+    entries = registry.get("tests") if isinstance(registry, dict) else None
+    registered = {entry["path"] for entry in entries or [] if isinstance(entry, dict) and isinstance(entry.get("path"), str) and entry["path"]}
+    missing = sorted(path for path in registered if not (project_root / PurePosixPath(path)).is_file())
+    unregistered = sorted(discovered_tests(project_root) - registered)
+    return {"missing": missing, "unregistered": unregistered}
+
+
 def audit_registry(project_root, registry):
     issues = []
-    skill_file = project_root / ".agents" / "skills" / "testing-skill" / "SKILL.md"
+    skill_file = project_root / TESTING_SKILL_RELATIVE_PATH / "SKILL.md"
     try:
         skill_text = skill_file.read_text(encoding="utf-8")
     except OSError:
@@ -78,16 +102,28 @@ def audit_registry(project_root, registry):
             issues.append(f"entry {index}: missing runner for {path_text}")
         if not isinstance(owner, str) or not owner.strip():
             issues.append(f"entry {index}: missing owner for {path_text}")
-        native_skill = len(path.parts) >= 3 and path.parts[1] == "tests" and (project_root / path.parts[0] / "SKILL.md").is_file()
-        local_skill = tuple(path.parts[:4]) == (".agents", "skills", "testing-skill", "tests")
-        if native_skill or local_skill:
-            expected_owner = path.parts[0] if native_skill else "testing-skill"
-            if owner != expected_owner or runner != "unittest":
-                issues.append(f"entry {index}: Skill-owned test requires owner {expected_owner} and runner unittest: {path_text}")
+        expected_owner = _skill_owner(project_root, path)
+        if expected_owner and (owner != expected_owner or runner != "unittest"):
+            issues.append(f"entry {index}: Skill-owned test requires owner {expected_owner} and runner unittest: {path_text}")
 
     for path in sorted(discovered_tests(project_root) - paths):
         issues.append(f"unregistered test file: {path}")
     return issues
+
+
+def failure_report(project_root, registry, issues):
+    """Lead with the inventory drift so added or removed test files are obvious, then list every issue."""
+    drift = inventory_drift(project_root, registry)
+    lines = ["registry audit failed:"]
+    if drift["missing"]:
+        lines.append(f"registered but missing on disk ({len(drift['missing'])}; remove or update the entry):")
+        lines.extend(f"  {path}" for path in drift["missing"])
+    if drift["unregistered"]:
+        lines.append(f"on disk but not registered ({len(drift['unregistered'])}; add an entry):")
+        lines.extend(f"  {path}" for path in drift["unregistered"])
+    lines.extend(f"- {issue}" for issue in issues)
+    lines.append(json.dumps({"status": "failed", "missing": drift["missing"], "unregistered": drift["unregistered"], "issues": len(issues)}, separators=(",", ":")))
+    return "\n".join(lines) + "\n"
 
 
 def main():
@@ -101,7 +137,7 @@ def main():
         parser.exit(2, f"registry could not be read: {error}\n")
     issues = audit_registry(project_root, registry)
     if issues:
-        parser.exit(1, "registry audit failed:\n" + "\n".join(f"- {issue}" for issue in issues) + "\n")
+        parser.exit(1, failure_report(project_root, registry, issues))
     print(f"registry audit passed: {len(registry['tests'])} test scripts, distinct purposes and goals")
     print(json.dumps({"checks": len(registry["tests"]), "status": "passed"}, separators=(",", ":")))
 

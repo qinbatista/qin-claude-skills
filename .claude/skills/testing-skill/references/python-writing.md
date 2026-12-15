@@ -1,10 +1,10 @@
 # Replay Python code-writing cases
 
-Paste this into Codex in the repository:
+The replay calls `claude -p` once per case and spends model budget. Run it only after the user explicitly authorizes the model calls; then ask Claude Code in the repository:
 
-> Run the Python writing cases in the project testing Skill. Use fresh Codex answers for all three cases. Report the model, each result and any failed assertion.
+> Run the Python writing cases in the project testing Skill with --live. Use fresh Claude answers for all three cases. Report the model, each result and any failed assertion.
 
-With an authenticated Codex CLI on PATH, run `python3 -B .agents/skills/testing-skill/scripts/replay_python_writing.py` from the repository root. On Windows use `py -3 -B`. Pass one case name to repeat it. Each run uses the current Code Skill and Python rules, gives the writer only the case prompt, and checks its answer in a separate local sandbox. The Python blocks below are the evaluator's assertions. Release CI runs without model calls.
+With an authenticated Claude Code CLI (`$CLAUDE_BIN`, else `claude` on PATH), run `python3 -B .claude/skills/testing-skill/scripts/replay_python_writing.py --live` from the repository root. On Windows use `py -3 -B`. Pass one case name to repeat it and `--model` to choose a model. Without `--live` the script only validates this casebook and exits 2. Each run uses the current Code Skill and Python rules and gives the writer only the case prompt through `claude -p --bare --no-session-persistence --output-format json` from an empty directory in a task Cache run; `--bare` keeps settings, hooks, plugins and CLAUDE.md out of the writer and needs API-key authentication, as in the [ablation notes](../../../../plugin/skills/optimization-skill/references/agent-text-ablation.md). A separate isolated Python process (`-I -B`, 30-second limit) then checks the answer in that run directory; it is not an OS sandbox. The Python blocks below are the evaluator's assertions. Release CI and the unit tests mock `claude` and make no model calls.
 
 ## csv-import
 

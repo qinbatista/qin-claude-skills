@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "owners": [
+    {
+      "path": "Cache/temp-*",
+      "kind": "task",
+      "consumer": "Current task scratch, isolated verification and release candidates; exact necessary active/recovery inputs or explicit user holds only",
+      "cleanup": "Pre-work cleanup plan; delete each verified and reported unit immediately; 24 hours only for abandoned units and native checks"
+    },
+    {
+      "path": "Cache/temp-task-cache-registry",
+      "kind": "durable",
+      "consumer": "Local Workflow control registry for fresh projects",
+      "cleanup": "Keep control state, prune consumed run records through Workflow; never delete as a task payload"
+    }
+  ]
+}
