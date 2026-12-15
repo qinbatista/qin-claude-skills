@@ -20,8 +20,8 @@ import task_cache_cleanup as cleanup
 
 sys.path.insert(0, str(SCRIPTS.parents[1] / "code-skill" / "scripts"))
 from hidden_process import hidden_process_options
-sys.path.insert(0, str(SCRIPTS.parents[1] / "management-skill" / "tests"))
-from test_project_cache_artifact_policy import ProjectCacheTestCase
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from project_cache_fixture import ProjectCacheTestCase
 
 
 class TaskCacheCleanupTests(ProjectCacheTestCase):
@@ -169,11 +169,11 @@ class TaskCacheCleanupTests(ProjectCacheTestCase):
     def test_disposable_cli_cleans_relative_source_files_and_tool_caches_on_exit(self):
         source = self.project / "maintained.py"
         source.write_bytes(b"value = 42\n")
-        profile = self.root / "configured-codex"
+        profile = self.root / "configured-claude"
         profile.mkdir()
         transcript = profile / "chat.txt"
         transcript.write_bytes(b"session text")
-        installed = self.root / ".agents" / "skills" / "pack"
+        installed = self.root / ".claude" / "skills" / "qin-claude-skills"
         scripts = installed / "workflow-skill" / "scripts"
         scripts.mkdir(parents=True)
         for name in ("task_artifact_paths.py", "task_cache_cleanup.py"):
@@ -181,7 +181,7 @@ class TaskCacheCleanupTests(ProjectCacheTestCase):
         code_scripts = installed / "code-skill" / "scripts"
         code_scripts.mkdir(parents=True)
         shutil.copyfile(SCRIPTS.parents[1] / "code-skill" / "scripts" / "hidden_process.py", code_scripts / "hidden_process.py")
-        environment = dict(os.environ, CODEX_HOME=str(profile), PIP_CACHE_DIR=str(profile), NPM_CONFIG_CACHE=str(profile), PYTHONDONTWRITEBYTECODE="")
+        environment = dict(os.environ, CLAUDE_CONFIG_DIR=str(profile), PIP_CACHE_DIR=str(profile), NPM_CONFIG_CACHE=str(profile), PYTHONDONTWRITEBYTECODE="")
         probe = """
 import json, os, shutil, sys, tempfile
 from pathlib import Path
@@ -189,7 +189,7 @@ root = Path.cwd()
 shutil.copyfile(sys.argv[1], "verification.py")
 import verification
 assert verification.value == 42 and not Path("__pycache__").exists()
-assert Path(os.environ["PWD"]) == root == Path(os.environ["CODEX_PROJECT_CACHE_ROOT"])
+assert Path(os.environ["PWD"]) == root == Path(os.environ["QIN_PROJECT_CACHE_ROOT"])
 assert Path(tempfile.gettempdir()) == root / "tmp"
 for name in ("XDG_CACHE_HOME", "PIP_CACHE_DIR", "npm_config_cache"):
     cache = Path(os.environ[name])
@@ -215,20 +215,28 @@ sys.exit(int(sys.argv[2]))
         self.assertEqual(transcript.read_bytes(), b"session text")
         self.assertEqual(list(installed.rglob("__pycache__")), [])
 
-    def test_codex_storage_rejects_allocation_before_first_write(self):
+    def test_client_storage_rejects_allocation_before_first_write(self):
         profile = self.root / "profile"
-        for owner in (profile / "worktrees" / "checkout", self.root / ".codex" / "sessions", self.root / ".agents" / "skills"):
+        owners = (profile / "projects" / "checkout", self.root / ".claude" / "skills" / "qin-claude-skills", self.root / ".codex" / "sessions", self.root / ".agents" / "skills")
+        for owner in owners:
             owner.mkdir(parents=True)
-            with self.subTest(owner=owner), mock.patch.dict(os.environ, {"CODEX_HOME": str(profile)}):
-                with self.assertRaisesRegex(ValueError, "outside Codex"):
+            with self.subTest(owner=owner), mock.patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": str(profile)}):
+                with self.assertRaisesRegex(ValueError, "outside agent-client storage"):
                     artifacts.resolve_task_artifact_root(owner, "test", create=True)
-                with self.assertRaisesRegex(ValueError, "outside Codex"):
+                with self.assertRaisesRegex(ValueError, "outside agent-client storage"):
                     cleanup.register_project(owner)
                 self.assertEqual(list(owner.iterdir()), [])
         run = self.run_root()
         plan = {"purpose": "final file", "delete": ["."], "outputs": [{"path": str(profile / "copy.py")}], "retain": [], "trigger": "verified-result-reported"}
-        with mock.patch.dict(os.environ, {"CODEX_HOME": str(profile)}), self.assertRaisesRegex(ValueError, "outside task Cache and Codex"):
+        with mock.patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": str(profile)}), self.assertRaisesRegex(ValueError, "outside task Cache and agent-client storage"):
             cleanup.plan_run(self.project, "mine", run, plan)
+        default_home = self.root / "home"
+        (default_home / ".claude").mkdir(parents=True)
+        environment = {key: value for key, value in os.environ.items() if key != "CLAUDE_CONFIG_DIR"}
+        with mock.patch.dict(os.environ, environment, clear=True), mock.patch.object(Path, "home", return_value=default_home):
+            self.assertEqual(artifacts.claude_home(), default_home / ".claude")
+            self.assertTrue(artifacts._in_client_storage(default_home / ".claude" / "projects"))
+            self.assertFalse(artifacts._in_client_storage(self.project))
 
     def test_native_command_timeout_is_bounded_and_reports_owned_child(self):
         started = time.monotonic()
@@ -987,7 +995,7 @@ sys.exit(int(sys.argv[2]))
         git = shutil.which("git")
         if not git:
             self.skipTest("Git unavailable")
-        short_owner = os.environ.get("CODEX_PROJECT_CACHE_ROOT") if sys.platform == "win32" else None
+        short_owner = os.environ.get("QIN_PROJECT_CACHE_ROOT") if sys.platform == "win32" else None
         project_scope = tempfile.TemporaryDirectory(prefix="g-", dir=short_owner) if short_owner else contextlib.nullcontext(self.project)
         with project_scope as project_path:
             project = Path(project_path)
@@ -1547,7 +1555,7 @@ sys.exit(int(sys.argv[2]))
         subprocess.run(["git", "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-q", "-m", "init"], cwd=git_project, check=True, **hidden_process_options())
         run = artifacts.resolve_task_artifact_root(git_project, "wt-task", create=True)
         named_wt = run / "named-branch-wt"
-        subprocess.run(["git", "worktree", "add", "-q", "-b", "codex/authoring", str(named_wt), "HEAD"], cwd=git_project, check=True, **hidden_process_options())
+        subprocess.run(["git", "worktree", "add", "-q", "-b", "claude/authoring", str(named_wt), "HEAD"], cwd=git_project, check=True, **hidden_process_options())
         detached_wt = run / "detached-verify-wt"
         subprocess.run(["git", "worktree", "add", "-q", "--detach", str(detached_wt), "HEAD"], cwd=git_project, check=True, **hidden_process_options())
         try:

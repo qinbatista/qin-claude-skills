@@ -19,6 +19,8 @@ MAINTENANCE_WRITES = 20
 MAINTENANCE_DAYS = 30
 MAX_SYNTHESIS_ENTRIES = 50
 MAX_SYNTHESIS_SOURCES = 64
+# Knowledge.md block markers are shared vault schema identifiers (Codex and Claude
+# both rewrite the same block); never rename them.
 CURRENT_START = "<!-- BEGIN CODEX CURRENT PROJECT KNOWLEDGE -->"
 CURRENT_END = "<!-- END CODEX CURRENT PROJECT KNOWLEDGE -->"
 LEGACY_START = "<!-- BEGIN CODEX CURRENT MODULE MEMORY -->"

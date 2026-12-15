@@ -7,7 +7,7 @@
     "local_install_write_requires_pass": false,
     "local_install_semantic_precheck_allowed": false,
     "local_install_always_replaces_managed_skills": true,
-    "local_install_preserves_user_global_agents": true,
+    "local_install_writes_only_pack_root_and_receipts": true,
     "local_install_backup_and_safe_write_prerequisites_only": true,
     "local_installation_completion_requires_pass": false,
     "consumer_install_runs_semantic_validation": false,
@@ -22,7 +22,7 @@
     "missing_memory": "respect_vault_creation_scope_then_skip_absent_matching_note",
     "ending_placement": "active_task",
     "ending_completion": "inline_guidance_memory_and_resource_readback",
-    "codex_sessions": "user_managed",
+    "claude_sessions": "user_managed",
     "execution_preview": "brief_goal_and_steps_before_execution",
     "action_request_completion": "execute_recover_deliver_or_evidenced_blocker",
     "skill_usage_reporting": "final_only_actual_use_steps_and_reasons",
@@ -49,7 +49,7 @@
       "command": [
         "{python}",
         "-B",
-        "management-skill/scripts/project_ai_index.py",
+        "plugin/skills/management-skill/scripts/project_ai_index.py",
         "check",
         "--project-root",
         "{root}"
@@ -57,6 +57,15 @@
     },
     {
       "id": "public-skill-set",
+      "kind": "builtin",
+      "targets": [
+        "source",
+        "deployed"
+      ],
+      "timeout_seconds": 30
+    },
+    {
+      "id": "plugin-manifest",
       "kind": "builtin",
       "targets": [
         "source",
@@ -77,7 +86,26 @@
         "unittest",
         "discover",
         "-s",
-        ".agents/skills/testing-skill/tests",
+        ".claude/skills/testing-skill/tests",
+        "-p",
+        "test_*.py"
+      ]
+    },
+    {
+      "id": "pack-units",
+      "kind": "command",
+      "targets": [
+        "source"
+      ],
+      "timeout_seconds": 600,
+      "command": [
+        "{python}",
+        "-B",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tests",
         "-p",
         "test_*.py"
       ]
@@ -96,7 +124,7 @@
         "unittest",
         "discover",
         "-s",
-        "prompt-skill/tests",
+        "plugin/skills/prompt-skill/tests",
         "-p",
         "test_*.py"
       ]
@@ -115,7 +143,7 @@
         "unittest",
         "discover",
         "-s",
-        "code-skill/tests",
+        "plugin/skills/code-skill/tests",
         "-p",
         "test_*.py"
       ]
@@ -134,7 +162,7 @@
         "unittest",
         "discover",
         "-s",
-        "project-memory-skill/tests",
+        "plugin/skills/project-memory-skill/tests",
         "-p",
         "test_*.py"
       ]
@@ -153,7 +181,7 @@
         "unittest",
         "discover",
         "-s",
-        "verify-skill/tests",
+        "plugin/skills/verify-skill/tests",
         "-p",
         "test_*.py"
       ]
@@ -172,7 +200,7 @@
         "unittest",
         "discover",
         "-s",
-        "optimization-skill/tests",
+        "plugin/skills/optimization-skill/tests",
         "-p",
         "test_*.py"
       ]
@@ -191,7 +219,7 @@
         "unittest",
         "discover",
         "-s",
-        "management-skill/tests",
+        "plugin/skills/management-skill/tests",
         "-p",
         "test_*.py"
       ]
@@ -206,7 +234,7 @@
       "timeout_seconds": 300,
       "command": [
         "{python}",
-        "workflow-skill/scripts/validate_workflow_skill.py"
+        "plugin/skills/workflow-skill/scripts/validate_workflow_skill.py"
       ]
     },
     {
@@ -223,7 +251,7 @@
         "unittest",
         "discover",
         "-s",
-        "workflow-skill/tests",
+        "plugin/skills/workflow-skill/tests",
         "-p",
         "test_*.py"
       ]
@@ -238,12 +266,12 @@
       "timeout_seconds": 300,
       "command": [
         "{python}",
-        "code-skill/scripts/skill_platform_check.py",
+        "plugin/skills/code-skill/scripts/skill_platform_check.py",
         "check",
         "--skills-root",
-        ".",
+        "plugin/skills",
         "--baseline",
-        "code-skill/assets/skill-platform-baseline.json"
+        "plugin/skills/code-skill/assets/skill-platform-baseline.json"
       ]
     },
     {
@@ -256,8 +284,8 @@
       "timeout_seconds": 300,
       "command": [
         "{python}",
-        "optimization-skill/scripts/audit_global_skills.py",
-        "."
+        "plugin/skills/optimization-skill/scripts/audit_global_skills.py",
+        "plugin/skills"
       ]
     },
     {
@@ -280,14 +308,6 @@
         "cross"
       ],
       "timeout_seconds": 120
-    },
-    {
-      "id": "global-agents-parity",
-      "kind": "builtin",
-      "targets": [
-        "cross"
-      ],
-      "timeout_seconds": 30
     }
   ],
   "capabilities": [
@@ -298,8 +318,7 @@
       "function": "Record each actually used Skill's exact name, applied step or action, and reason during the task, including delegated use; report one truthful summary in the final response without repeating Skill lists at startup or in progress updates.",
       "checks": [
         "prompt-units",
-        "management-units",
-        "global-agents-parity"
+        "management-units"
       ]
     },
     {
@@ -336,7 +355,7 @@
       "id": "ending-memory",
       "owner_skill": "project-memory-skill",
       "name": "Inline project closeout",
-      "function": "Close guidance, scoped Obsidian memory and resource cleanup inline. Codex chats and sessions remain user-managed; never create automatic Ending conversations or archive/delete session records as Cache cleanup. Explicit conversation helpers require their own user request.",
+      "function": "Close guidance, scoped Obsidian memory and resource cleanup inline. Claude Code sessions remain user-managed; never create automatic Ending sessions or archive/delete session records as Cache cleanup. Explicit session actions require their own user request.",
       "checks": [
         "project-memory-units",
         "verify-units"
@@ -375,20 +394,12 @@
     {
       "id": "installation",
       "owner_skill": "management-skill",
-      "name": "Recoverable managed installation",
-      "function": "Install into the official user root with locking, backup and recovery; automatically consolidate verified legacy copies, preserve project scope and private data, and report conflicts or permissions as pending.",
-      "checks": [
-        "management-units"
-      ]
-    },
-    {
-      "id": "agents-preservation",
-      "owner_skill": "management-skill",
-      "name": "Global AGENTS preservation",
-      "function": "Normal installation preserves user AGENTS; explicit AGENTS installation creates a persistent restorable backup.",
+      "name": "Recoverable pack installation and Skill-root health",
+      "function": "Install each pack as a skills-dir plugin under the Claude home with staging, readback, backup and rollback, writing only the pack root and its receipts. Report installed versions and drift, and diagnose duplicate Skill names, broken links, undiscoverable SKILL.md files and shadowed plugins read-only; repair only deterministic cases after an explicit apply with a backup outside the Skill root.",
       "checks": [
         "management-units",
-        "global-agents-parity"
+        "pack-units",
+        "plugin-manifest"
       ]
     },
     {
@@ -399,7 +410,9 @@
       "checks": [
         "management-units",
         "public-skill-set",
+        "plugin-manifest",
         "project-testing-units",
+        "pack-units",
         "deployment-parity",
         "git-diff-check"
       ]
@@ -449,7 +462,7 @@
       "id": "project-ai-index",
       "owner_skill": "management-skill",
       "name": "Automatic project AI index",
-      "function": "Only for the current task project, request consent before missing-index discovery or creation and repeat at later starts until complete; reference lookups in other projects skip index prompts, reads and writes without blocking; automatically maintain existing focused routes and concise root guidance, guard source/preimage updates and refresh bounded current Cache ownership without inferred publication. Route all local code edits, including tests, through reviewed module/file/method anchors with bounded current-source excerpts and explicit related pointers; maintain touched routes without copying source or memory history. Detect oversized guidance at task checkpoints and drive a same-project guidance and Obsidian compression review without automatic deletion.",
+      "function": "Only for the current task project, request consent before missing-index discovery or creation and repeat at later starts until complete; reference lookups in other projects skip index prompts, reads and writes without blocking; automatically maintain existing focused routes and concise root guidance (CLAUDE.md, .claude/CLAUDE.md or an existing AGENTS.md), guard source/preimage updates and refresh bounded current Cache ownership without inferred publication. Route all local code edits, including tests, through reviewed module/file/method anchors with bounded current-source excerpts and explicit related pointers; maintain touched routes without copying source or memory history. Detect oversized guidance at task checkpoints and drive a same-project guidance and Obsidian compression review without automatic deletion.",
       "checks": [
         "project-ai-index-check",
         "management-units",
@@ -467,6 +480,26 @@
       "id": "legacy-benchmark-attestations",
       "name": "Old workflow benchmark and text attestation evidence as current release requirements",
       "replacement": "concise-contracts"
+    },
+    {
+      "id": "global-agents-preservation",
+      "name": "Global AGENTS.md template installation and its parity check",
+      "replacement": "installation"
+    },
+    {
+      "id": "foreign-client-account-and-session-tooling",
+      "name": "Auth profile switching, client session database and app-server conversation helpers of the Codex edition",
+      "replacement": "ending-memory"
+    },
+    {
+      "id": "git-sync-installer-and-readme-publisher",
+      "name": "GitHub sync installer, grouped legacy Skill-root migration and generated README templates",
+      "replacement": "installation"
+    },
+    {
+      "id": "bundled-plugin-contract-fixtures",
+      "name": "Candidate fixtures for externally bundled plugins of the Codex host",
+      "replacement": "source-publication"
     }
   ]
 }

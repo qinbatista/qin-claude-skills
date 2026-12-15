@@ -9,12 +9,13 @@ import unittest
 from pathlib import Path
 
 
-ARTIFACT_PROJECT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ARTIFACT_PROJECT / "workflow-skill" / "scripts"))
+ROOT = Path(__file__).resolve().parents[2]
+# The repository root (above plugin/skills) owns the ignored Cache used by tests.
+ARTIFACT_PROJECT = ROOT.parents[1]
+sys.path.insert(0, str(ROOT / "workflow-skill" / "scripts"))
 from task_artifact_paths import resolve_task_artifact_root, validate_external_directory
 
 
-ROOT = Path(__file__).resolve().parents[2]
 SCRIPTS = ROOT / "project-memory-skill" / "scripts"
 sys.path.insert(0, str(ROOT / "code-skill" / "scripts"))
 from hidden_process import hidden_process_options
@@ -84,7 +85,7 @@ class EndingMemoryConcurrencyTests(unittest.TestCase):
     def launch(self, project, symbol, label, *, barrier=False, fail=False, payload=None):
         outcome = self.root / f"{label}.json"
         outcome.write_text(json.dumps(self.outcome(project, symbol) if payload is None else payload), encoding="utf-8")
-        environment = {**os.environ, "CODEX_HOME": str(self.root / "codex"), "CODEX_OBSIDIAN_VAULT": str(self.vault), "PYTHONIOENCODING": "utf-8", "ENDING_FIXTURE_FAIL": "true" if fail else "false", "ENDING_FIXTURE_READY": str(self.root / f"{label}.ready") if barrier else "", "ENDING_FIXTURE_START": str(self.root / "start") if barrier else "", "ENDING_FIXTURE_RECORD_STARTED": str(self.root / f"{label}.record")}
+        environment = {**os.environ, "CLAUDE_CONFIG_DIR": str(self.root / "claude"), "CLAUDE_OBSIDIAN_VAULT": str(self.vault), "PYTHONIOENCODING": "utf-8", "ENDING_FIXTURE_FAIL": "true" if fail else "false", "ENDING_FIXTURE_READY": str(self.root / f"{label}.ready") if barrier else "", "ENDING_FIXTURE_START": str(self.root / "start") if barrier else "", "ENDING_FIXTURE_RECORD_STARTED": str(self.root / f"{label}.record")}
         process = subprocess.Popen([sys.executable, "-B", "-X", "utf8", str(SCRIPTS / "ending_memory.py"), "--project-root", str(project), "--vault", str(self.vault), "--outcome", str(outcome)], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8", env=environment, **hidden_process_options())
         self.addCleanup(self.stop_process, process)
         return process
@@ -156,7 +157,7 @@ class EndingMemoryConcurrencyTests(unittest.TestCase):
         self.assertEqual(len(index["entries"]), 1)
         self.assertEqual(index["entries"][0]["event_id"], events[0]["event_id"])
         self.assertEqual(receipt["event_id"], events[0]["event_id"])
-        self.assertFalse((self.root / "codex").exists())
+        self.assertFalse((self.root / "claude").exists())
 
     def test_same_root_concurrent_methods_keep_both_history_and_current_entries(self):
         results = self.run_concurrent([(self.first, "Worker.read", "read"), (self.first, "Worker.write", "write")])

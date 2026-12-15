@@ -1,5 +1,14 @@
 #!/usr/bin/env python3
-"""Run and report the retained-capability regression gate."""
+"""Run and report the retained-capability regression gate for a Claude Code Skill pack.
+
+The project root is the pack repository (``plugin/.claude-plugin/plugin.json``,
+``plugin/skills/<skill>/SKILL.md``). The deployed root is the installed pack
+(``<claude home>/skills/<pack>/``), which the installer copies without tests.
+Checks run in isolated, repository-shaped candidates under the project Cache:
+the source candidate copies the repository; the deployed candidate places the
+installed pack at ``plugin/`` and overlays the source tests so the same
+commands exercise the installed scripts.
+"""
 
 from __future__ import annotations
 
@@ -22,21 +31,26 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "workflow-skill" / 
 from task_artifact_paths import resolve_task_artifact_root, task_artifact_scope, validate_task_directory, verify_cache_git
 
 
-CATALOG_RELATIVE_PATH = Path("management-skill/assets/global-skill-capability-catalog.json")
-PROJECT_TESTING_SKILL_RELATIVE_PATH = Path(".agents/skills/testing-skill")
+PLUGIN_RELATIVE_PATH = Path("plugin")
+SKILLS_RELATIVE_PATH = PLUGIN_RELATIVE_PATH / "skills"
+PLUGIN_MANIFEST_RELATIVE_PATH = Path(".claude-plugin/plugin.json")
+CATALOG_RELATIVE_PATH = SKILLS_RELATIVE_PATH / "management-skill/assets/global-skill-capability-catalog.json"
+PROJECT_TESTING_SKILL_RELATIVE_PATH = Path(".claude/skills/testing-skill")
 PROJECT_AI_INDEX_SKILL_RELATIVE_PATH = Path("skills/ai-index")
-PLUGIN_RELEASE_INPUTS = (
-    Path(".agents/plugins/marketplace.json"),
-    Path("plugins/qin-codex-skills"),
-    Path(".github/actions/publish-plugin"),
-    Path(".github/workflows/publish-plugin.yml"),
-)
+MARKETPLACE_RELATIVE_PATH = Path(".claude-plugin/marketplace.json")
+# Source-only inputs the deployed candidate must not receive.
+SOURCE_ONLY_INPUTS = (PROJECT_TESTING_SKILL_RELATIVE_PATH, PROJECT_AI_INDEX_SKILL_RELATIVE_PATH, MARKETPLACE_RELATIVE_PATH, Path("tests"), Path("tools"), Path("docs"))
+INSTALL_MARKER = ".qin-pack.json"
 DEFAULT_REPORT_RELATIVE_PATH = Path("global-skill-regression/latest.json")
 DEFAULT_HISTORY_RELATIVE_PATH = Path("global-skill-regression/history.jsonl")
 EXCLUDED_PARTS = {".git", "__pycache__", "cache", "Cache", "outputs", "work", "local", ".venv", "venv", "node_modules", "dist", "build", ".pytest_cache", ".mypy_cache", ".ruff_cache"}
+# The installer ships plugin/ without tests; parity compares only the shipped payload.
+PAYLOAD_EXCLUDED_PARTS = EXCLUDED_PARTS | {"tests"}
+SEMVER = re.compile(r"^\d+\.\d+\.\d+$")
 EXCLUDED_SUFFIXES = {".pyc", ".pyo", ".log"}
 CHECKOUT_NEUTRAL_TEXT_SUFFIXES = {".json", ".md", ".py", ".svg", ".yaml", ".yml"}
-REQUIRED_PLUGIN_CONTRACTS = (("chrome", "control-chrome"), ("sites", "sites-building"), ("muse-ai-plugin", "muse-ai-dev-skill"))
+
+
 def utc_now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
@@ -90,21 +104,38 @@ def load_catalog(project_root: Path) -> dict[str, object]:
     return catalog
 
 
-def included_files(root: Path) -> list[Path]:
+def claude_home() -> Path:
+    configured = os.environ.get("CLAUDE_CONFIG_DIR", "").strip()
+    return Path(configured).expanduser() if configured else Path.home() / ".claude"
+
+
+def plugin_name(project_root: Path) -> str:
+    try:
+        name = load_json(project_root / PLUGIN_RELATIVE_PATH / PLUGIN_MANIFEST_RELATIVE_PATH).get("name")
+    except (OSError, ValueError):
+        name = None
+    return str(name) if name else project_root.name
+
+
+def default_deployed_root(project_root: Path) -> Path:
+    return claude_home() / "skills" / plugin_name(project_root)
+
+
+def included_files(root: Path, excluded_parts: set[str] = EXCLUDED_PARTS) -> list[Path]:
     files: list[Path] = []
     for path in root.rglob("*"):
         if not path.is_file() or path.is_symlink():
             continue
         relative = path.relative_to(root)
-        if any(part in EXCLUDED_PARTS for part in relative.parts) or path.suffix in EXCLUDED_SUFFIXES:
+        if any(part in excluded_parts for part in relative.parts) or path.suffix in EXCLUDED_SUFFIXES or path.name == INSTALL_MARKER:
             continue
         files.append(path)
     return sorted(files, key=lambda item: item.relative_to(root).as_posix())
 
 
-def tree_digest(root: Path) -> str:
+def tree_digest(root: Path, excluded_parts: set[str] = EXCLUDED_PARTS) -> str:
     digest = hashlib.sha256()
-    for path in included_files(root):
+    for path in included_files(root, excluded_parts):
         relative = path.relative_to(root).as_posix().encode("utf-8")
         digest.update(relative)
         digest.update(b"\0")
@@ -113,57 +144,41 @@ def tree_digest(root: Path) -> str:
     return digest.hexdigest()
 
 
-def managed_digest(root: Path, managed_skills: list[str]) -> str:
+def managed_digest(skills_root: Path, managed_skills: list[str]) -> str:
+    """Digest of the shipped payload of each managed Skill, comparable between source and installation."""
     digest = hashlib.sha256()
     for skill_name in managed_skills:
-        skill_root = root / skill_name
+        skill_root = skills_root / skill_name
         digest.update(skill_name.encode("utf-8"))
         digest.update(b"\0")
-        digest.update(tree_digest(skill_root).encode("ascii") if skill_root.is_dir() else b"missing")
+        digest.update(tree_digest(skill_root, PAYLOAD_EXCLUDED_PARTS).encode("ascii") if skill_root.is_dir() else b"missing")
         digest.update(b"\0")
     return digest.hexdigest()
 
 
-def copy_candidate(source_root: Path, candidate_root: Path, managed_skills: list[str], global_agents: str, structural_agents: str) -> None:
+def _copy_tree(source: Path, target: Path) -> None:
+    target.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copytree(source, target, ignore=shutil.ignore_patterns(*EXCLUDED_PARTS, "*.pyc", "*.pyo", "*.log", INSTALL_MARKER), dirs_exist_ok=True)
+
+
+def copy_source_candidate(project_root: Path, candidate_root: Path) -> None:
+    """Copy the repository (without Git, Cache or build state) so its own tests see the real layout."""
+    _copy_tree(project_root, candidate_root)
+
+
+def copy_deployed_candidate(project_root: Path, deployed_root: Path, candidate_root: Path, managed_skills: list[str]) -> None:
+    """Place the installed pack at plugin/ and overlay the source tests the installer leaves out."""
     candidate_root.mkdir(parents=True)
+    if deployed_root.is_dir():
+        _copy_tree(deployed_root, candidate_root / PLUGIN_RELATIVE_PATH)
     for skill_name in managed_skills:
-        source = source_root / skill_name
-        if not source.is_dir():
-            continue
-        shutil.copytree(
-            source,
-            candidate_root / skill_name,
-            ignore=shutil.ignore_patterns(*EXCLUDED_PARTS, "*.pyc", "*.pyo", "*.log"),
-        )
-    (candidate_root.parent / "AGENTS.md").write_text(global_agents, encoding="utf-8")
-    (candidate_root / "AGENTS.md").write_text(structural_agents, encoding="utf-8")
-
-
-def copy_required_plugin_contracts(plugin_cache: Path, candidate_cache: Path) -> None:
-    """Populate only candidate-time plugin contracts needed by structural checks.
-
-    A release gate running in GitHub has no access to a user's installed plugin
-    cache.  Its validators need discoverability of the two externally owned
-    skills, but never execute their implementation.  Use a clearly marked
-    ephemeral contract fixture only in that isolated candidate when a real
-    cache is unavailable; runtime/deployment still resolves the real plugin.
-    """
-    for plugin_id, skill_name in REQUIRED_PLUGIN_CONTRACTS:
-        matches = sorted(plugin_cache.glob(f"*/{plugin_id}/*/skills/{skill_name}/SKILL.md")) if plugin_cache.is_dir() else []
-        if not matches:
-            fixture = candidate_cache / "ci-contract-fixture" / plugin_id / "0.0.0" / "skills" / skill_name / "SKILL.md"
-            fixture.parent.mkdir(parents=True, exist_ok=True)
-            fixture.write_text(
-                f"# Candidate-only contract fixture for {plugin_id}:{skill_name}\n\n"
-                "This file exists only while structural release validation runs. "
-                "It is not an installed runtime plugin.\n",
-                encoding="utf-8",
-            )
-        else:
-            source = matches[-1].parent
-            target = candidate_cache / source.relative_to(plugin_cache)
-            target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copytree(source, target)
+        tests = project_root / SKILLS_RELATIVE_PATH / skill_name / "tests"
+        installed_skill = candidate_root / SKILLS_RELATIVE_PATH / skill_name
+        if tests.is_dir() and installed_skill.is_dir():
+            _copy_tree(tests, installed_skill / "tests")
+    ignore_rules = project_root / ".gitignore"
+    if ignore_rules.is_file():
+        shutil.copy2(ignore_rules, candidate_root / ".gitignore")
 
 
 def project_task_cache_root(project_root: Path, cache_root: Path) -> Path:
@@ -175,14 +190,7 @@ def project_task_cache_root(project_root: Path, cache_root: Path) -> Path:
 @contextmanager
 def candidate_layouts(project_root: Path, deployed_root: Path, managed_skills: list[str], *,
                       layout_run_root: Path | None = None, layout_owner_project: Path | None = None):
-    asset = project_root / "task-analyze-skill" / "assets" / "global-agents-entry-rule.md"
-    directive = "This template is written only by the explicit `install-global-agents` command; deploy, pull, and sync preserve user AGENTS.md files.\n\n"
-    text = asset.read_text(encoding="utf-8")
-    if not text.startswith(directive):
-        raise RuntimeError("global AGENTS asset is missing its explicit-install directive")
-    configured_cache_root = os.environ.get("CODEX_PROJECT_CACHE_ROOT")
-    structural_agents_path = project_root / "AGENTS.md"
-    structural_agents = structural_agents_path.read_text(encoding="utf-8") if structural_agents_path.is_file() else "# qin-codex-skills\n"
+    configured_cache_root = os.environ.get("QIN_PROJECT_CACHE_ROOT")
     if layout_run_root is None:
         layout_scope = task_artifact_scope(project_root, "global-skill-regression-candidates", borrowed_root=configured_cache_root)
     else:
@@ -197,36 +205,10 @@ def candidate_layouts(project_root: Path, deployed_root: Path, managed_skills: l
         verify_cache_git(project_root if layout_run_root is None else layout_owner_project, cache_root)
         with tempfile.TemporaryDirectory(prefix="c-", dir=cache_root) as temporary:
             workspace = Path(temporary)
-            source_candidate = workspace / "s" / "k"
-            deployed_candidate = workspace / "d" / "k"
-            copy_candidate(project_root, source_candidate, managed_skills, text[len(directive):], structural_agents)
-            copy_candidate(deployed_root, deployed_candidate, managed_skills, text[len(directive):], structural_agents)
-            # Both isolated project roots need the real Cache ignore boundary.
-            # On Windows, their enclosing publication clone can be a Git repo.
-            ignore_rules = (project_root / ".gitignore").read_bytes()
-            for root in (source_candidate, deployed_candidate):
-                (root / ".gitignore").write_bytes(ignore_rules)
-            for name in ("README.md", "README.zh.md"):
-                if (project_root / name).is_file():
-                    shutil.copy2(project_root / name, source_candidate / name)
-            source_inputs = (
-                PROJECT_TESTING_SKILL_RELATIVE_PATH,
-                PROJECT_AI_INDEX_SKILL_RELATIVE_PATH,
-                Path(".github/workflows/ci.yml"),
-                *PLUGIN_RELEASE_INPUTS,
-            )
-            for relative in source_inputs:
-                source = project_root / relative
-                target = source_candidate / relative
-                if source.is_dir():
-                    target.parent.mkdir(parents=True, exist_ok=True)
-                    shutil.copytree(source, target, ignore=shutil.ignore_patterns(*EXCLUDED_PARTS, "*.pyc", "*.pyo", "*.log"))
-                elif source.is_file():
-                    target.parent.mkdir(parents=True, exist_ok=True)
-                    shutil.copy2(source, target)
-            plugin_cache = deployed_root.resolve().parent / "plugins" / "cache"
-            copy_required_plugin_contracts(plugin_cache, source_candidate.parent / "plugins" / "cache")
-            copy_required_plugin_contracts(plugin_cache, deployed_candidate.parent / "plugins" / "cache")
+            source_candidate = workspace / "s"
+            deployed_candidate = workspace / "d"
+            copy_source_candidate(project_root, source_candidate)
+            copy_deployed_candidate(project_root, deployed_root, deployed_candidate, managed_skills)
             previous_fixture_root = os.environ.get("QIN_SKILL_GATE_FIXTURE_ROOT")
             if os.name == "nt":
                 os.environ["QIN_SKILL_GATE_FIXTURE_ROOT"] = str(cache_root)
@@ -276,11 +258,11 @@ def command_result(check_id: str, target: str, command: list[str], root: Path, t
         verify_cache_git(root, cache_root)
         temporary_cache = cache_root / "tmp"
         temporary_cache.mkdir()
-        environment["CODEX_PROJECT_CACHE_ROOT"] = str(cache_root)
+        environment["QIN_PROJECT_CACHE_ROOT"] = str(cache_root)
         for variable in ("TMP", "TEMP", "TMPDIR"):
             environment[variable] = str(temporary_cache)
         environment.pop("YOFA_TASK_ARTIFACT_ROOT", None)
-        for variable in ("ENDING_MEMORY_TEST_CACHE", "ENDING_CONCURRENCY_TEST_CACHE", "ENDING_LAUNCH_TEST_CACHE", "PROJECT_CHANGE_MEMORY_TEST_CACHE", "PROJECT_KNOWLEDGE_TEST_CACHE", "TASK_RESOURCE_LEDGER_TEST_CACHE", "ENDING_RESOURCE_AUDIT_TEST_CACHE"):
+        for variable in ("ENDING_MEMORY_TEST_CACHE", "ENDING_CONCURRENCY_TEST_CACHE", "PROJECT_CHANGE_MEMORY_TEST_CACHE", "PROJECT_KNOWLEDGE_TEST_CACHE", "TASK_RESOURCE_LEDGER_TEST_CACHE", "ENDING_RESOURCE_AUDIT_TEST_CACHE"):
             environment[variable] = str(temporary_cache)
         completed = subprocess.run(command, cwd=root, capture_output=True, text=True, timeout=timeout_seconds, check=False, env=environment, **hidden_process_options())
     combined = completed.stdout + "\n" + completed.stderr
@@ -300,10 +282,10 @@ def command_result(check_id: str, target: str, command: list[str], root: Path, t
     }
 
 
-def public_skill_set_result(check_id: str, target: str, root: Path, managed_skills: list[str]) -> dict[str, object]:
-    discovered = sorted(path.parent.name for path in root.glob("*/SKILL.md"))
+def public_skill_set_result(check_id: str, target: str, skills_root: Path, managed_skills: list[str]) -> dict[str, object]:
+    discovered = sorted(path.parent.name for path in skills_root.glob("*/SKILL.md"))
     expected = sorted(managed_skills)
-    passed = discovered == expected if target == "source" else set(expected).issubset(discovered)
+    passed = discovered == expected
     return {
         "check_id": check_id,
         "target": target,
@@ -316,47 +298,79 @@ def public_skill_set_result(check_id: str, target: str, root: Path, managed_skil
     }
 
 
-def deployment_parity_result(check_id: str, project_root: Path, deployed_root: Path, managed_skills: list[str]) -> dict[str, object]:
-    differences = []
+def _frontmatter_name(skill_file: Path) -> str | None:
+    lines = skill_file.read_text(encoding="utf-8").splitlines()
+    if not lines or lines[0].strip() != "---":
+        return None
+    for line in lines[1:]:
+        if line.strip() == "---":
+            return None
+        key, separator, value = line.partition(":")
+        if separator and key.strip() == "name":
+            return value.strip().strip("\"'")
+    return None
+
+
+def plugin_manifest_result(check_id: str, target: str, project_root: Path, plugin_root: Path, managed_skills: list[str]) -> dict[str, object]:
+    """The plugin manifest is valid, names every managed Skill correctly, and the installation matches the source version."""
+    errors: list[str] = []
+    try:
+        manifest = load_json(plugin_root / PLUGIN_MANIFEST_RELATIVE_PATH)
+    except (OSError, ValueError) as error:
+        manifest = {}
+        errors.append(f"plugin manifest is unreadable: {type(error).__name__}")
+    name, version = manifest.get("name"), manifest.get("version")
+    if not name or not re.match(r"^[a-z0-9][a-z0-9-]*$", str(name)):
+        errors.append("plugin manifest needs a kebab-case name")
+    if not isinstance(version, str) or not SEMVER.match(version):
+        errors.append("plugin manifest needs a MAJOR.MINOR.PATCH version")
     for skill_name in managed_skills:
-        source = project_root / skill_name
-        deployed = deployed_root / skill_name
-        if not source.is_dir() or not deployed.is_dir() or tree_digest(source) != tree_digest(deployed):
-            differences.append(skill_name)
+        skill_file = plugin_root / "skills" / skill_name / "SKILL.md"
+        if not skill_file.is_file():
+            errors.append(f"missing Skill: {skill_name}")
+        elif _frontmatter_name(skill_file) != skill_name:
+            errors.append(f"Skill frontmatter name differs from its directory: {skill_name}")
+    if target == "source":
+        try:
+            marketplace = load_json(project_root / MARKETPLACE_RELATIVE_PATH)
+            entries = [entry for entry in marketplace.get("plugins", []) if entry.get("name") == name]
+            if not entries or (project_root / str(entries[0].get("source", ""))).resolve() != plugin_root.resolve():
+                errors.append("marketplace entry does not point at plugin/")
+        except (OSError, ValueError):
+            errors.append("marketplace manifest is unreadable")
+    else:
+        source = load_json(project_root / PLUGIN_RELATIVE_PATH / PLUGIN_MANIFEST_RELATIVE_PATH)
+        if (name, version) != (source.get("name"), source.get("version")):
+            errors.append(f"installed plugin {name} {version} differs from source {source.get('name')} {source.get('version')}")
+    return {
+        "check_id": check_id,
+        "target": target,
+        "kind": "builtin",
+        "status": "pass" if not errors else "fail",
+        "test_count": 1,
+        "passed_count": 0 if errors else 1,
+        "errors": errors,
+    }
+
+
+def deployment_parity_result(check_id: str, project_root: Path, deployed_root: Path, managed_skills: list[str]) -> dict[str, object]:
+    """Compare the shipped payload (no tests, no install marker) of each Skill and of the plugin-level files."""
+    source_plugin = project_root / PLUGIN_RELATIVE_PATH
+    units = [(skill_name, source_plugin / "skills" / skill_name, deployed_root / "skills" / skill_name) for skill_name in managed_skills]
+    units += [(relative, source_plugin / relative, deployed_root / relative) for relative in (".claude-plugin", "hooks", "agents") if (source_plugin / relative).exists()]
+    differences = []
+    for label, source, deployed in units:
+        if not source.is_dir() or not deployed.is_dir() or tree_digest(source, PAYLOAD_EXCLUDED_PARTS) != tree_digest(deployed, PAYLOAD_EXCLUDED_PARTS):
+            differences.append(label)
     passed = not differences
     return {
         "check_id": check_id,
         "target": "cross",
         "kind": "builtin",
         "status": "pass" if passed else "fail",
-        "test_count": len(managed_skills),
-        "passed_count": len(managed_skills) - len(differences),
+        "test_count": len(units),
+        "passed_count": len(units) - len(differences),
         "differences": differences,
-    }
-
-
-def global_agents_parity_result(check_id: str, project_root: Path, deployed_root: Path) -> dict[str, object]:
-    source_asset = project_root / "task-analyze-skill" / "assets" / "global-agents-entry-rule.md"
-    deployed_asset = deployed_root / "task-analyze-skill" / "assets" / "global-agents-entry-rule.md"
-    directive = "This template is written only by the explicit `install-global-agents` command; deploy, pull, and sync preserve user AGENTS.md files.\n\n"
-    source_text = source_asset.read_text(encoding="utf-8") if source_asset.is_file() else ""
-    deployed_text = deployed_asset.read_text(encoding="utf-8") if deployed_asset.is_file() else ""
-    source_template = source_text[len(directive):] if source_text.startswith(directive) else ""
-    deployed_template = deployed_text[len(directive):] if deployed_text.startswith(directive) else ""
-    failures = []
-    if not source_template:
-        failures.append(str(source_asset))
-    if source_template != deployed_template:
-        failures.append(str(deployed_asset))
-    passed = not failures
-    return {
-        "check_id": check_id,
-        "target": "cross",
-        "kind": "builtin",
-        "status": "pass" if passed else "fail",
-        "test_count": 1,
-        "passed_count": 1 if passed else 0,
-        "failed_targets": failures,
     }
 
 
@@ -423,18 +437,18 @@ def run_check(check: dict[str, object], target: str, project_root: Path, deploye
     if kind == "attestation":
         return attestation_result(check, project_root)
     if kind == "builtin":
+        plugin_root = project_root / PLUGIN_RELATIVE_PATH if target == "source" else deployed_root
         if check_id == "public-skill-set":
-            return public_skill_set_result(check_id, target, project_root if target == "source" else deployed_root, managed_skills)
+            return public_skill_set_result(check_id, target, plugin_root / "skills", managed_skills)
+        if check_id == "plugin-manifest":
+            return plugin_manifest_result(check_id, target, project_root, plugin_root, managed_skills)
         if check_id == "deployment-parity":
             return deployment_parity_result(check_id, project_root, deployed_root, managed_skills)
-        if check_id == "global-agents-parity":
-            return global_agents_parity_result(check_id, project_root, deployed_root)
         raise RuntimeError(f"unknown builtin gate check: {check_id}")
     root = project_root if check_id == "git-diff-check" else execution_roots[target]
     command = [
         str(value)
         .replace("{python}", sys.executable)
-        .replace("{global_agents}", str(root.parent / "AGENTS.md"))
         .replace("{root}", str(root))
         for value in check.get("command", [])
     ]
@@ -513,10 +527,10 @@ def run_gate(project_root: Path, deployed_root: Path, mode: str, *,
     total_tests = sum(int(result.get("test_count", 0)) for result in results)
     passed_tests = sum(int(result.get("passed_count", 0)) for result in results)
     status = "pass" if passed_checks == len(results) and all(item["status"] == "pass" for item in capabilities) else "fail"
-    source_digest = managed_digest(project_root, managed_skills)
+    source_digest = managed_digest(project_root / SKILLS_RELATIVE_PATH, managed_skills)
     deployed_digest = ""
     if deployed_root.is_dir():
-        deployed_digest = managed_digest(deployed_root, managed_skills)
+        deployed_digest = managed_digest(deployed_root / "skills", managed_skills)
     return {
         "schema_version": 1,
         "run_id": hashlib.sha256(f"{utc_now()}:{mode}:{source_digest}".encode("utf-8")).hexdigest()[:16],
@@ -581,7 +595,8 @@ def main() -> int:
     subparsers = parser.add_subparsers(dest="command", required=True)
     check_parser = subparsers.add_parser("check")
     check_parser.add_argument("--project-root", type=Path, default=Path.cwd())
-    check_parser.add_argument("--skills-dir", type=Path, default=Path.home() / ".agents" / "skills")
+    check_parser.add_argument("--deployed-root", "--skills-dir", dest="deployed_root", type=Path,
+                              help="installed pack root (default: $CLAUDE_CONFIG_DIR or ~/.claude, then skills/<plugin name>)")
     check_parser.add_argument("--mode", choices=("source", "deployed", "release"), required=True)
     check_parser.add_argument("--layout-run-root", type=Path)
     check_parser.add_argument("--layout-owner-project", type=Path)
@@ -597,8 +612,9 @@ def main() -> int:
         return 0
     layout_options = ({"layout_run_root": args.layout_run_root, "layout_owner_project": args.layout_owner_project}
                       if args.layout_run_root is not None else {})
-    report = run_gate(project_root, args.skills_dir.expanduser().resolve(), args.mode, **layout_options)
-    configured_cache_root = os.environ.get("CODEX_PROJECT_CACHE_ROOT")
+    deployed_root = args.deployed_root if args.deployed_root is not None else default_deployed_root(project_root)
+    report = run_gate(project_root, deployed_root.expanduser().resolve(), args.mode, **layout_options)
+    configured_cache_root = os.environ.get("QIN_PROJECT_CACHE_ROOT")
     if configured_cache_root:
         task_cache = project_task_cache_root(project_root, Path(configured_cache_root))
         default_output = task_cache / "global-skill-regression" / "latest.json"

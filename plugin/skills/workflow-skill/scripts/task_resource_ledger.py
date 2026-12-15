@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Track and safely release exact resources created by one task.
 
-The ledger deliberately has no process-control or Codex task-control capability.
+The ledger deliberately has no process-control or Claude Code session-control capability.
 Runtime resources are closed by their owning tool and are marked released only
 after a structured, identity-bound receipt is supplied.
 """
@@ -31,6 +31,7 @@ from task_artifact_paths import (
 
 SCHEMA_VERSION = 3
 LEGACY_SCHEMA_VERSION = 2
+# On-disk names are shared with the Codex edition of this pack; keep them byte-identical.
 MARKER_NAME = ".codex-task-resource-owner.json"
 LEDGER_NAME = ".codex-task-resource-ledger.json"
 IDENTIFIER_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
@@ -38,7 +39,7 @@ DIGEST_RE = re.compile(r"^[0-9a-f]{64}$")
 HASH_KEY_RE = re.compile(r"^[0-9a-f]{24}$")
 MAX_MANIFEST_ENTRIES = 4096
 RUNTIME_KINDS = {"process", "server", "browser_tab", "app_window", "software_instance"}
-FORBIDDEN_RUNTIME_KINDS = {"task", "thread", "session", "ending", "codex_task", "codex_thread"}
+FORBIDDEN_RUNTIME_KINDS = {"task", "thread", "session", "ending", "codex_task", "codex_thread", "claude_session", "claude_task"}
 ACTIVE_STATES = {
     "acquired",
     "cleanup_ready",
@@ -695,7 +696,7 @@ def seal_path(ledger: dict[str, Any], project_root: str | Path, resource_id: str
 
 def _validate_runtime_identity(kind: str, identity: Any, owner_task_key: str) -> dict[str, Any]:
     if kind in FORBIDDEN_RUNTIME_KINDS or kind not in RUNTIME_KINDS:
-        _fail("runtime kind must never represent a Codex task, thread, session, or Ending")
+        _fail("runtime kind must never represent a Claude Code session, task, thread, or Ending")
     if not isinstance(identity, dict):
         _fail("runtime identity must be an object")
     required: dict[str, set[str]] = {
@@ -713,7 +714,7 @@ def _validate_runtime_identity(kind: str, identity: Any, owner_task_key: str) ->
         _fail("process runtime identity requires a positive pid")
     forbidden_keys = {"port", "process_name", "name", "task_id", "thread_id", "session_id", "ending_id"}
     if forbidden_keys.intersection(identity):
-        _fail("runtime identity must not rely on names, ports, or Codex lifecycle identifiers")
+        _fail("runtime identity must not rely on names, ports, or agent-session lifecycle identifiers")
     for key, value in identity.items():
         if key in {"pid", "process_id"}:
             if not isinstance(value, int) or value <= 0:
@@ -733,7 +734,7 @@ def acquire_runtime(
     scope: str = "main",
 ) -> dict[str, Any]:
     if kind in FORBIDDEN_RUNTIME_KINDS or kind not in RUNTIME_KINDS:
-        _fail("runtime kind must never represent a Codex task, thread, session, or Ending")
+        _fail("runtime kind must never represent a Claude Code session, task, thread, or Ending")
     identity = dict(identity)
     identity["created_by_task_key"] = ledger["owner_task_key"]
     _validate_runtime_identity(kind, identity, ledger["owner_task_key"])
@@ -945,6 +946,7 @@ def cleanup_path(
     if resource.get("durable_owner") is not None:
         _verify_durable_owner(root, resource["durable_owner"])
     target = _absolute(root, resource["path"])
+    # Shared on-disk name: a cleanup interrupted by either client edition must resume here.
     quarantine_name = f".codex-resource-{ledger['ledger_id'][:12]}-{hashlib.sha256(resource['id'].encode()).hexdigest()[:12]}"
     quarantine_relative = f"{ledger['task_root']}/{quarantine_name}"
     quarantine = _absolute(root, quarantine_relative)

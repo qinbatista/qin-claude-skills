@@ -26,7 +26,11 @@ LEGACY_INDEX_DIRECTORY = ".agents/skills/ai-index"
 SKILL_PATH = f"{INDEX_DIRECTORY}/SKILL.md"
 MANIFEST_PATH = f"{INDEX_DIRECTORY}/index.json"
 REQUIRED_RULES = {"repository", "structure", "verification"}
-PRUNED_DIRECTORIES = {".git", ".codex", ".venv", "venv", "env", "node_modules", "vendor", "Cache", "data", "dist", "build", "__pycache__", ".pytest_cache"}
+# Claude Code reads all of these as root guidance; any one may carry the index pointer.
+# Bootstrap creates CLAUDE.md; AGENTS.md is edited only when the project already has one.
+ROOT_GUIDANCE_FILES = ("CLAUDE.md", ".claude/CLAUDE.md", "AGENTS.md")
+CREATABLE_ROOT_GUIDANCE = ("CLAUDE.md", ".claude/CLAUDE.md")
+PRUNED_DIRECTORIES = {".git", ".codex", ".venv", "venv", "env", "node_modules", "vendor", "Cache", "data", "dist", "build", "__pycache__", ".pytest_cache"}  # isolation: detection-only
 MAX_GUIDANCE_BYTES = 262144
 MAX_INDEX_DOCUMENTS = 256
 MAX_DISCOVERY_ENTRIES = 2000
@@ -69,7 +73,8 @@ retention changes and deletion. Missing paths disappear on refresh.
   Verify current payload and remote readback through that owner. All generated
   intermediates and test outputs go directly to `temp-*`. Inventory metadata
   identifies candidates for review. Check exact owners before any cleanup.
-- Codex sessions, databases and managed worktrees are user-managed and excluded.
+- Claude Code sessions, transcripts, other agent-client databases and managed
+  worktrees are user-managed and excluded.
 
 The Workflow registry at `Cache/temp-task-cache-registry` owns exact task
 identity, heartbeat, retention and deletion proofs. The ignored `current.json`
@@ -131,9 +136,9 @@ def guidance_target(root, value):
     path = contained_path(root, value)
     relative = relative_path(value)
     directory = index_directory(root)
-    is_index_document = value.startswith(directory + "/") and relative.suffix == ".md" and relative.name.lower() != "agents.md"
-    if value != "AGENTS.md" and value != f"{directory}/index.json" and not is_index_document:
-        raise ValueError(f"write is outside root AGENTS.md and project ai-index: {value}")
+    is_index_document = value.startswith(directory + "/") and relative.suffix == ".md" and relative.name.lower() not in {"agents.md", "claude.md"}
+    if value not in ROOT_GUIDANCE_FILES and value != f"{directory}/index.json" and not is_index_document:
+        raise ValueError(f"write is outside root guidance ({', '.join(ROOT_GUIDANCE_FILES)}) and project ai-index: {value}")
     if path.exists() and not path.is_file():
         raise ValueError(f"guidance target must be a regular file: {value}")
     return path
@@ -193,9 +198,10 @@ def validate_document(root, relative, overlay, issues, advisories, documents, co
     if not text.strip():
         issues.append(f"empty guidance: {relative}")
     is_entry = relative == f"{index_directory(root)}/SKILL.md"
-    line_budget = ROOT_GUIDANCE_BUDGET if relative == "AGENTS.md" else INDEX_ENTRY_BUDGET if is_entry else INDEX_DOCUMENT_BUDGET
+    is_root = relative in ROOT_GUIDANCE_FILES
+    line_budget = ROOT_GUIDANCE_BUDGET if is_root else INDEX_ENTRY_BUDGET if is_entry else INDEX_DOCUMENT_BUDGET
     record_compression_target(compression_targets, relative, text, *line_budget)
-    budget = 800 if relative == "AGENTS.md" or is_entry else 2000
+    budget = 800 if is_root or is_entry else 2000
     if len(text.split()) > budget:
         advisories.append(f"review mixed responsibilities or split linked detail: {relative} exceeds {budget} words")
     for raw in re.findall(r"\]\(([^)]+)\)", text):
@@ -230,13 +236,15 @@ def validate_index(root, overlay=None):
     directory = index_directory(root)
     skill_path, manifest_path = f"{directory}/SKILL.md", f"{directory}/index.json"
     issues, advisories, compression_targets = [], [], []
-    documents = {"AGENTS.md", skill_path, manifest_path}
+    root_guidance = [relative for relative in ROOT_GUIDANCE_FILES if guidance_bytes(root, relative, overlay) is not None]
+    documents = {*root_guidance, skill_path, manifest_path}
     documents.update(relative for relative, content in overlay.items() if content is not None and relative.endswith(".md"))
     manifest = None
     try:
-        agents = validate_document(root, "AGENTS.md", overlay, issues, advisories, documents, compression_targets)
-        if skill_path not in agents:
-            issues.append(f"root AGENTS.md must point to {skill_path}")
+        pointers = [relative for relative in root_guidance
+                    if skill_path in validate_document(root, relative, overlay, issues, advisories, documents, compression_targets)]
+        if not pointers:
+            issues.append(f"root guidance ({', '.join(ROOT_GUIDANCE_FILES)}) must point to {skill_path}; create CLAUDE.md if none exists")
         skill = validate_document(root, skill_path, overlay, issues, advisories, documents, compression_targets)
         frontmatter = re.match(r"\A---\r?\n(.*?)\r?\n---(?:\r?\n|$)", skill, re.DOTALL)
         if not frontmatter or not re.search(r"(?m)^name:\s*['\"]?ai-index['\"]?\s*$", frontmatter[1]):
@@ -288,7 +296,7 @@ def validate_index(root, overlay=None):
             if not isinstance(relative, str) or not relative.startswith(directory + "/") or not relative.endswith(".md"):
                 raise ValueError("rule and module documents must be Markdown inside the project ai-index")
             documents.add(relative)
-        checked = {"AGENTS.md", skill_path, manifest_path}
+        checked = {*root_guidance, skill_path, manifest_path}
         while remaining := sorted(documents - checked):
             if len(documents) > MAX_INDEX_DOCUMENTS:
                 raise ValueError(f"project index exceeds {MAX_INDEX_DOCUMENTS} guidance documents")
@@ -352,7 +360,7 @@ def shallow_structure(root):
 
 
 def bootstrap_inventory(root):
-    guides, candidates = [], []
+    guides, claude_guides, candidates = [], [], []
     count, bounded = 0, False
     for current, directories, files in os.walk(root, followlinks=False):
         directory = Path(current)
@@ -369,9 +377,11 @@ def bootstrap_inventory(root):
             relative = (directory / name).relative_to(root).as_posix()
             if name == "AGENTS.md":
                 guides.append(relative)
+            if name == "CLAUDE.md":
+                claude_guides.append(relative)
             if name == "SKILL.md" and "index" in directory.name.lower():
                 candidates.append(relative)
-    return {"agents_files": guides, "index_candidates": candidates, "bounded": bounded, "excluded_directories": sorted(PRUNED_DIRECTORIES)}
+    return {"agents_files": guides, "claude_files": claude_guides, "index_candidates": candidates, "bounded": bounded, "excluded_directories": sorted(PRUNED_DIRECTORIES)}
 
 
 def bootstrap_state(root):
@@ -576,7 +586,7 @@ def check_project(root, phase="start", changed_paths=None, *, bootstrap_approved
     modules = manifest.get("modules", []) if isinstance(manifest, dict) else []
     for changed in changed_paths or []:
         relative_path(changed)
-        if changed == "AGENTS.md" or changed.startswith(index_directory(root) + "/"):
+        if changed in ROOT_GUIDANCE_FILES or changed.startswith(index_directory(root) + "/"):
             continue
         owners = [module["id"] for module in modules if isinstance(module, dict) and isinstance(module.get("id"), str) and isinstance(module.get("sources"), list) and any(changed == source or changed.startswith(source + "/") for source in module["sources"] if isinstance(source, str))]
         result["affected_modules"].extend(owners)
@@ -676,6 +686,10 @@ def prepare_plan(root, plan):
             raise ValueError(f"invalid expected_sha256: {relative}")
         if file_hash(target) != expected:
             raise ValueError(f"guidance preimage changed: {relative}")
+        if relative in ROOT_GUIDANCE_FILES and relative not in CREATABLE_ROOT_GUIDANCE and expected is None:
+            raise ValueError(f"{relative} is edited only when the project already has one; put the index pointer in CLAUDE.md")
+        if relative in ROOT_GUIDANCE_FILES and content is None:
+            raise ValueError(f"root guidance is never deleted by the index: {relative}")
         if content is not None and (not isinstance(content, str) or not content.strip() or len(content.encode("utf-8")) > MAX_GUIDANCE_BYTES):
             raise ValueError(f"guidance content must be nonempty bounded UTF-8: {relative}")
         originals[relative] = target.read_bytes() if target.is_file() else None
@@ -806,19 +820,18 @@ def main():
         if skipped is not None:
             print(json.dumps(skipped, ensure_ascii=False, sort_keys=True))
             return 0
-        match args.command:
-            case "inspect":
-                result = check_project(root, args.phase, args.changed_path, bootstrap_approved=args.allow_bootstrap)
-            case "check":
-                result = check_project(root, bootstrap_approved=args.allow_bootstrap)
-            case "route":
-                result = route_module(root, args.module, args.target, args.context_lines)
-            case "apply":
-                validate_task_directory(args.plan.parent, root)
-                reject_links(args.plan)
-                result = apply_plan(root, json.loads(args.plan.read_text(encoding="utf-8")), args.work_dir)
-            case "cache":
-                result = sync_cache_index(root, apply=args.apply)
+        if args.command == "inspect":
+            result = check_project(root, args.phase, args.changed_path, bootstrap_approved=args.allow_bootstrap)
+        elif args.command == "check":
+            result = check_project(root, bootstrap_approved=args.allow_bootstrap)
+        elif args.command == "route":
+            result = route_module(root, args.module, args.target, args.context_lines)
+        elif args.command == "apply":
+            validate_task_directory(args.plan.parent, root)
+            reject_links(args.plan)
+            result = apply_plan(root, json.loads(args.plan.read_text(encoding="utf-8")), args.work_dir)
+        else:
+            result = sync_cache_index(root, apply=args.apply)
         print(json.dumps(result, ensure_ascii=False, sort_keys=True))
         return 0 if result["status"] in {"ready", "complete", "unchanged"} else 2
     except (OSError, ValueError, TypeError) as error:

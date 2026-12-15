@@ -1,5 +1,4 @@
 import argparse
-import os
 import json
 import sys
 import time
@@ -8,22 +7,21 @@ from io import BytesIO
 from pathlib import Path
 
 
-def _ensure_bundled_python_runtime(required_modules):
+def _require_report_modules(required_modules):
+    """Stop with an install hint when this interpreter lacks the PDF libraries."""
     missing = []
     for module_name in required_modules:
         try:
             __import__(module_name)
         except ModuleNotFoundError:
             missing.append(module_name)
-    if not missing:
-        return
-
-    bundled_python = Path.home() / ".cache/codex-runtimes/codex-primary-runtime/dependencies/python/bin/python3"
-    if bundled_python.is_file() and Path(sys.executable).resolve() != bundled_python.resolve():
-        os.execv(str(bundled_python), [str(bundled_python), __file__, *sys.argv[1:]])
+    if missing:
+        packages = " ".join({"PIL": "pillow"}.get(name, name) for name in missing)
+        sys.exit(f"Missing Python modules for PDF reports: {', '.join(missing)}. Install them for {sys.executable} (for example `{Path(sys.executable).name} -m pip install --user {packages}`) or run this script with an interpreter that has them.")
 
 
-_ensure_bundled_python_runtime(("PIL", "reportlab"))
+if __name__ == "__main__":
+    _require_report_modules(("PIL", "reportlab"))
 
 from PIL import Image as PILImage
 from reportlab.lib import colors
@@ -243,7 +241,7 @@ def _full_width_artifact_images(path, width_limit, height_limit):
         image_buffer.seek(0)
         flowable = Image(image_buffer, width=image_width * scale, height=cropped_image.height * scale)
         flowable.hAlign = "LEFT"
-        flowable._codex_image_buffer = image_buffer
+        flowable._report_image_buffer = image_buffer
         flowables.append(flowable)
     return flowables
 

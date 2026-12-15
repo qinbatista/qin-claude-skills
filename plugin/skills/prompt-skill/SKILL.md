@@ -1,6 +1,13 @@
 ---
 name: prompt-skill
-description: "Create, review or test reusable prompts and durable AI instructions, including prompts in code and image workflows. Ordinary prose does not trigger it."
+description: >-
+  Design, optimize, review or test reusable prompts and durable AI instructions (system prompts,
+  CLAUDE.md, Skills, prompts embedded in code, image prompts) against their real consumer. Prompt
+  设计、优化、验证与 AI 指令维护。
+when_to_use: >-
+  "Optimize / rewrite this prompt", designing an LLM output contract (JSON, classification,
+  extraction), editing CLAUDE.md, AGENTS.md or a SKILL.md, or diagnosing a prompt that gives wrong
+  output. Ordinary prose does not trigger it.
 ---
 
 # Prompt Skill
@@ -21,15 +28,17 @@ Keep one authoritative rule per behavior, resolve contradictions and remove repe
 
 Separate stable policy from run data. State reasonable assumptions and ask only for material decisions. Correct unambiguous spelling under [correct task names](../task-analyze-skill/SKILL.md#correct-task-names). Preserve quoted user prose, user data, external names and persisted/public contracts.
 
-Follow [Management's authoring rules](../management-skill/SKILL.md#authoring-rules) for English instructions, deterministic tooling and simplification. Before adding or retaining repo or agent instruction prose, delete restatements of code/types, move mechanically enforceable constraints into types, linters, validators, or tests first, and turn recurring failure modes into executable checks rather than new prose; use [agent-text ablation](../optimization-skill/references/agent-text-ablation.md) when pruning remaining instruction sets empirically.
+Follow [Management's authoring rules](../management-skill/SKILL.md#authoring-rules) for English instructions, deterministic tooling and simplification. Before adding or retaining repo or agent instruction prose (CLAUDE.md, AGENTS.md, Skills), delete restatements of code/types, move mechanically enforceable constraints into types, linters, validators, or tests first, and turn recurring failure modes into executable checks rather than new prose; use [agent-text ablation](../optimization-skill/references/agent-text-ablation.md) when pruning remaining instruction sets empirically.
+
+For Claude Code Skills, lead the `description` with the key use case (the listing truncates it), keep `SKILL.md` short with detail in linked references, and reference bundled scripts through `${CLAUDE_SKILL_DIR}`.
 
 ## Workflow
 
 1. Inspect the existing prompt, direct consumer or validator, relevant inputs and observed failures.
 2. Replace ambiguous or conflicting guidance with the smallest complete instruction.
-3. Verify within this active task. Use one ordinary input and one ambiguous or missing input that changes the answer. Check semantic correctness and exact output format against the consumer. Read back simple value-only edits. Do not start the whole project or compile it to check a prompt unless requested.
+3. Verify within this active task. Use one ordinary input and one ambiguous or missing input that changes the answer. Check semantic correctness and exact output format against the consumer. Read back simple value-only edits. Do not start the whole project or compile it to check a prompt unless requested. A live model check uses a cheap bounded call (for example `claude -p --model haiku --json-schema ...`) only within the authorized cost.
 4. Deliver the artifact and evidence under [Task Analyze's action completion rule](../task-analyze-skill/SKILL.md#complete-action-requests). Report untested provider behavior or repeatability. For repeatability, one good sample does not prove stability.
-5. Ending's memory branch consolidates facts through [inline closeout](../project-memory-skill/SKILL.md#inline-guidance-memory-and-resource-closure) and performs no product verification or code repair. Use [Workflow's resource audit](../workflow-skill/references/ending-resource-audit.md) for resource closure.
+5. Project Memory's [inline closeout](../project-memory-skill/SKILL.md#inline-closeout) consolidates durable facts and performs no product verification or code repair. Use [Workflow's resource audit](../workflow-skill/references/ending-resource-audit.md) for resource closure.
 
 ## Output-specific checks
 
@@ -43,7 +52,7 @@ Follow [Management's authoring rules](../management-skill/SKILL.md#authoring-rul
 
 Match image checks to the intended use. A checkerboard is not alpha. Verify actual alpha and file structure when required, alongside any visual fidelity checks. Apply format-specific restrictions only when the receiving asset requires them.
 
-For actual image jobs, verify prompt acceptance on its own. Apply [image generation and closure](../workflow-skill/references/image-generation.md) for native delivery, owner synchronization, account deletion/readback and owned-tab closure.
+For actual image jobs, verify prompt acceptance on its own. Apply [image generation and closure](../workflow-skill/references/image-generation.md) for delivery, owner synchronization and owned-tab closure.
 
 ## Guardrails
 

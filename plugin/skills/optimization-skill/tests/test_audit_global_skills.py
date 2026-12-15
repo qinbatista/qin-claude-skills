@@ -54,7 +54,7 @@ class AuditGlobalSkillsTest(unittest.TestCase):
             skills_root = Path(temporary_directory)
             home = skills_root / "empty-home"
             home.mkdir()
-            checked_skill = self.write_skill(skills_root, "checked-skill", "Install in `~/.agents/skills` or `~/.agents/skills/`; configuration lives in `~/.codex`. Read [installation root](~/.agents/skills) and [rules](references/rules.md).")
+            checked_skill = self.write_skill(skills_root, "checked-skill", "Install in `~/.claude/skills` or `~/.claude/skills/`; configuration lives in `~/.claude`. Read [installation root](~/.claude/skills) and [rules](references/rules.md).")
             reference = checked_skill / "references" / "rules.md"
             reference.parent.mkdir()
             reference.write_text("Keep declared owners.\n", encoding="utf-8")
@@ -68,10 +68,10 @@ class AuditGlobalSkillsTest(unittest.TestCase):
             skills_root = Path(temporary_directory)
             home = skills_root / "empty-home"
             home.mkdir()
-            checked_skill = self.write_skill(skills_root, "checked-skill", "Run `~/.agents/skills/check.py` and `~/.codex/setup.py` after installation.")
+            checked_skill = self.write_skill(skills_root, "checked-skill", "Run `~/.claude/skills/check.py` and `~/.claude/setup.py` after installation.")
             with mock.patch.object(Path, "expanduser", autospec=True, side_effect=lambda path: home.joinpath(*path.parts[1:]) if path.parts[:1] == ("~",) else path):
                 audit_result = audit_global_skills.audit_skill(checked_skill, skills_root)
-            self.assertEqual(["missing command/reference path: ~/.agents/skills/check.py", "missing command/reference path: ~/.codex/setup.py"], audit_result["errors"])
+            self.assertEqual(["missing command/reference path: ~/.claude/skills/check.py", "missing command/reference path: ~/.claude/setup.py"], audit_result["errors"])
             self.assertEqual([], list(home.iterdir()))
 
     def test_markdown_link_followed_by_punctuation_is_a_real_reference(self):
@@ -99,12 +99,31 @@ class AuditGlobalSkillsTest(unittest.TestCase):
 
         self.assertNotIn("missing command/reference path: scripts/results/fixtures,", audit_result["errors"])
 
+    def test_claude_frontmatter_and_skill_directory_paths_are_audited(self):
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            skills_root = Path(temporary_directory)
+            skill_dir = skills_root / "checked-skill"
+            (skill_dir / "scripts").mkdir(parents=True)
+            (skill_dir / "scripts" / "check.py").write_text("pass\n", encoding="utf-8")
+            frontmatter = "---\nname: checked-skill\ndescription: Use for regression tests.\nwhen_to_use: Run when checks: are requested.\nallowed-tools:\n  - Bash\n  - Read\n---\n"
+            (skill_dir / "SKILL.md").write_text(frontmatter + 'Run `python3 -B "${CLAUDE_SKILL_DIR}/scripts/check.py"` then `${CLAUDE_SKILL_DIR}/scripts/missing.py`.\n', encoding="utf-8")
+            audit_result = audit_global_skills.audit_skill(skill_dir, skills_root)
+            self.assertEqual(["missing command/reference path: ${CLAUDE_SKILL_DIR}/scripts/missing.py"], audit_result["errors"])
+            self.assertEqual([], audit_result["warnings"])
+            (skill_dir / "SKILL.md").write_text(frontmatter.replace("---\nname:", "---\nicon: star\nname:") + "Body.\n", encoding="utf-8")
+            unknown = audit_global_skills.audit_skill(skill_dir, skills_root)
+            self.assertEqual([], unknown["errors"])
+            self.assertEqual(["frontmatter keys not recognized by Claude Code: ['icon']"], unknown["warnings"])
+            long_text = "Use when needed. " * 100
+            (skill_dir / "SKILL.md").write_text(f"---\nname: checked-skill\ndescription: {long_text}\nwhen_to_use: {long_text}\n---\nBody.\n", encoding="utf-8")
+            self.assertIn("exceed 1536 characters", audit_global_skills.audit_skill(skill_dir, skills_root)["warnings"][0])
+
     def test_command_paths_preserve_absolute_skill_paths_without_hyphen_suffixes(self):
-        text = "Use `~/.codex/skills/code-skill/scripts/code_rule_guard.py` and `~/.codex/skills/project-memory-skill/scripts/project_change_memory.py`; leave https://example.test//not-a-local-path alone."
+        text = "Use `~/.claude/skills/code-skill/scripts/code_rule_guard.py` and `~/.claude/skills/project-memory-skill/scripts/project_change_memory.py`; leave https://example.test//not-a-local-path alone."
         command_paths = audit_global_skills.command_paths(text)
 
-        self.assertIn("~/.codex/skills/code-skill/scripts/code_rule_guard.py", command_paths)
-        self.assertIn("~/.codex/skills/project-memory-skill/scripts/project_change_memory.py", command_paths)
+        self.assertIn("~/.claude/skills/code-skill/scripts/code_rule_guard.py", command_paths)
+        self.assertIn("~/.claude/skills/project-memory-skill/scripts/project_change_memory.py", command_paths)
         self.assertNotIn("skill/scripts/code_rule_guard.py", command_paths)
         self.assertNotIn("memory-skill/scripts/project_change_memory.py", command_paths)
         self.assertNotIn("//not-a-local-path", command_paths)

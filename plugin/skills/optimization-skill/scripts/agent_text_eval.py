@@ -20,7 +20,11 @@ from hidden_process import hidden_process_options
 
 SCHEMA_VERSION = 1
 DEFAULT_EXCLUDED_DIRS = {".git", "Cache", "cache", "node_modules", ".venv", "venv", "dist", "build", "__pycache__"}
-ROOT_INSTRUCTION_NAMES = {"AGENTS.md", "CLAUDE.md", "GEMINI.md", ".cursorrules"}
+ROOT_INSTRUCTION_NAMES = {"AGENTS.md", "CLAUDE.md", "CLAUDE.local.md", "GEMINI.md", ".cursorrules"}
+# Project-level Skill folders of the agent clients a repository may carry.
+PROJECT_SKILL_DIRS = {"skills", ".claude", ".agents"}
+# Global instruction stores outside every ablation condition: Claude Code's first, then other clients'.
+GLOBAL_INSTRUCTION_PREFIXES = ("~/.claude", "~/.codex", "~/.agents/skills", "~/.gemini/config")  # isolation: detection-only
 SPEC_DOC_NAMES = {"ARCHITECTURE.md", "CONTRIBUTING.md"}
 LINK_PATTERN = re.compile(r"\[[^\]]+\]\(([^)]+)\)")
 LIST_ITEM_PATTERN = re.compile(r"^\s*(?:[-*]|\d+\.)\s+")
@@ -86,17 +90,20 @@ def classify_agent_facing_path(relative_posix: str, extra_globs: tuple[str, ...]
         return "cursor_rule"
     if len(parts) >= 3 and parts[0] == ".github" and parts[1] == "instructions" and name.endswith(".md"):
         return "copilot_rule"
+    # skills/ai-index is the shared project index; .agents/skills/ai-index is its legacy location.
     if relative_posix.startswith(("skills/ai-index/", ".agents/skills/ai-index/")):
         if relative_posix.endswith("cache/current.json"):
             return None
         if name.endswith((".md", ".json")):
             return "ai_index"
         return None
-    if name == "SKILL.md" and (parts[0] in {"skills", ".agents"} or (len(parts) == 2 and parts[0].endswith("-skill"))):
+    if name == "SKILL.md" and (parts[0] in PROJECT_SKILL_DIRS or (len(parts) == 2 and parts[0].endswith("-skill"))):
         return "skill"
     if name.endswith(".md") and "references" in parts:
-        if parts[0] in {"skills", ".agents"} or (len(parts) >= 3 and parts[0].endswith("-skill")):
+        if parts[0] in PROJECT_SKILL_DIRS or (len(parts) >= 3 and parts[0].endswith("-skill")):
             return "skill"
+    if len(parts) >= 3 and parts[0] == ".claude" and parts[1] in {"agents", "commands"} and name.endswith(".md"):
+        return "claude_extension"
     if name in SPEC_DOC_NAMES:
         return "spec_doc"
     if name.endswith(".md") and parts and parts[0] in {"docs", "specs"}:
@@ -317,7 +324,7 @@ def _extract_command_paths(command_text: str) -> list[str]:
         extracted.append(match.group(1))
     for token_match in TOKEN_PATH_PATTERN.finditer(command_text):
         token = (token_match.group(1) or token_match.group(2) or "").strip("'\"")
-        if token and ("/.codex" in token or "/.agents/skills" in token or "/.gemini/config" in token or token.endswith((".md", ".mdc", ".cursorrules", "index.json"))):
+        if token and (any(prefix[1:] in token for prefix in GLOBAL_INSTRUCTION_PREFIXES) or token.endswith((".md", ".mdc", ".cursorrules", "index.json"))):
             extracted.append(token)
     return extracted
 
@@ -405,14 +412,10 @@ def audit_transcript(
         all_agent_set = {str(item["path"]) for item in inventory_repo(repo_root)["files"]}
 
     home_posix = Path.home().resolve().as_posix().rstrip("/")
-    default_forbidden = [
-        "~/.codex",
-        "~/.agents/skills",
-        "~/.gemini/config",
-        f"{home_posix}/.codex",
-        f"{home_posix}/.agents/skills",
-        f"{home_posix}/.gemini/config",
-    ]
+    default_forbidden = [*GLOBAL_INSTRUCTION_PREFIXES, *(home_posix + prefix[1:] for prefix in GLOBAL_INSTRUCTION_PREFIXES)]
+    configured_claude_home = os.environ.get("CLAUDE_CONFIG_DIR")
+    if configured_claude_home and Path(configured_claude_home).expanduser().is_absolute():
+        default_forbidden.append(Path(configured_claude_home).expanduser().resolve().as_posix())
     effective_forbidden = list(dict.fromkeys([*default_forbidden, *(forbidden_prefixes or [])]))
     effective_markers = list(leak_markers or ())
 

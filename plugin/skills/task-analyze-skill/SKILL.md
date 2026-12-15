@@ -1,19 +1,28 @@
 ---
 name: task-analyze-skill
-description: "Start, resume or close project work. Define acceptance criteria, follow through on delivery, and handle chat naming and final Skill and memory reporting."
+description: >-
+  Start, resume or close project work. Define the final result and acceptance criteria, plan the
+  steps, recover an interrupted task from evidence, and carry it to verified delivery with a final
+  Skills and Memory report. 任务分析、验收标准、恢复未完成任务、任务收尾。
+when_to_use: >-
+  Multi-step project requests, vague requests that need scoping, "continue / resume the previous
+  task", "what is left", or closing out a task. Skip for one-line lookups and unchanged commands.
 ---
 
 # Task Analyze
 
-Read the request and [matching Qin Skills](references/global-skill-routing.md). Apply required startup and source-owner gates before project discovery or scoped memory recall.
+Entry point for project work. The other Qin Skills link here for scope, completion and the final report. Pick domain Skills from the [routing table](references/global-skill-routing.md).
 
-Run [automatic project AI index](../management-skill/references/project-ai-index.md) at start/resume and finish for the current project only. Reference lookups skip its gate and maintenance. Only an explicit change of main project changes the scope. Ask for consent only before first bootstrap. Repair or expand existing indexes automatically within editable scope. For every project change, update and read back related index guidance or metadata before delivery. Reconcile concise root `AGENTS.md` when needed and check for remaining guidance changes in this chat.
+## Start or resume
 
-When inspection reports `compression.status: due`, follow [AI Index Compression](../management-skill/references/project-ai-index.md#ai-index-compression), including exact-owner Obsidian review. Recheck after edits and before delivery. In explicit read-only scope, report flagged files only.
+1. **Current project.** Identify it from the user's main work scope, not the working directory alone. Reading another repository, dependency or document makes it a *reference*: no index prompts, writes or memory maintenance there. Only an explicit change of main project changes the scope.
+2. **Project guidance first.** Follow CLAUDE.md, AGENTS.md and nested rules. When the project has an AI index (`skills/ai-index/SKILL.md`, else `.agents/skills/ai-index/SKILL.md`), read it and follow its routes before broad searching. Without one, offer once per session to create it and wait for consent before first creation; see [Management](../management-skill/SKILL.md#project-ai-index). Repair or extend an existing index without asking again.
+3. **Recall memory** with [Project Memory](../project-memory-skill/SKILL.md) using the project, module, file or symbol you are about to touch. A miss is a normal skip. Fresh source and current instructions win over memory.
+4. **Resume from evidence, not from a summary.** Rebuild the state from `git status`, `git log`, branches, worktrees and stashes; task Cache receipts (`Cache/temp-*`); the project memory's open issues and next steps; and the session transcript when it is available (`claude --resume`). List what is done, what is verified, and what remains, then continue the first unfinished step.
 
 ## Complete action requests
 
-State the concrete final result, what will prove it, and any required delivery before detailed execution. Say whether it is feasible given the known prerequisites. Include steps, qualitative difficulty, known models and real dependencies. Use one sentence for simple tasks. Name each parallel branch and where it joins. Say "inherited" or "model ID not exposed" when appropriate.
+State the concrete final result, what will prove it, and any required delivery before detailed execution. Say whether it is feasible given the known prerequisites. Include steps, qualitative difficulty, known models and real dependencies. Use one sentence for simple tasks. Name each parallel branch and where it joins. Say "inherited" or "model ID not exposed" when appropriate. Keep the steps in the native task list and update it as you go.
 
 For repeatable tests, diagnostics or multi-step work with stable inputs and checkable results, plan a local command and acceptance check using [Optimization's local execution guidance](../optimization-skill/SKILL.md#run-repeatable-work-locally).
 
@@ -25,28 +34,25 @@ Before ending, check every requested outcome against actual evidence, including 
 
 ## Mandatory visible Skill reporting
 
-Record each exact Skill name actually used, the step or action and the reason in task context. Count Skills you read and applied. Delegated branches return the same details internally. Give one combined inventory in the final response, including partial, failed or paused outcomes. Identify planned but unused, missing or unreadable Skills separately. If none applied, report `Skills: none` and why. Check for omissions and report outward actions and results without private chain-of-thought.
+Record each exact Skill name actually used, the step or action and the reason in task context. Count Skills you read and applied, including Skills invoked automatically from their description. Delegated branches (subagents) return the same details. Give one combined inventory in the final response, including partial, failed or paused outcomes. Identify planned but unused, missing or unreadable Skills separately. If none applied, report `Skills: none` and why. Check for omissions and report outward actions and results without private chain-of-thought.
 
-In the same final response, include **Memory used**. For each distinct entry that informed work, give project → module → file → function or symbol as available, the recall identifier and the decision or action it supported. Preserve this record across compaction and authorized branches under [Project Memory's evidence rules](../project-memory-skill/references/project-knowledge.md#report-memory-used). If none informed work, report `Memory used: none` and the reason.
+In the same final response, include **Memory used**. For each distinct entry that informed work, give project → module → file → function or symbol as available, the recall identifier and the decision or action it supported. Preserve this record across compaction and delegated branches under [Project Memory's evidence rules](../project-memory-skill/references/project-knowledge.md#report-memory-used). If none informed work, report `Memory used: none` and the reason.
 
 ## Correct task names
 
-Automatic naming is available once per chat. A creation title, user-chosen title or confirmed earlier rename uses that allowance. Inspect the exact chat's native title, creation context and history. Rely on its creation or rename receipt and readback. Preserve the current title unless first naming is demonstrably pending.
-
-Use the shortest clear noun phrase for the main module, system, component or file, usually one to four words, such as `WeatherManager`, `Pantone Helper` or `BOM System`. Prefer exact identifiers. Add a qualifier only to distinguish the target. Omit actions, status, steps and request descriptions.
-
-When first naming is pending and the target is clear, use the title tool and read back the result. Keep the first confirmed thread ID and title only in this chat's native receipt/history and carry that state across compaction. Read an uncertain result before retrying. Change a locked title only when the user explicitly requests a rename of this exact chat. Keep the original first-name record in that case. Report unavailable title control.
+When the host offers a session-title control, name a session at most once. A creation title, user-chosen title or earlier confirmed rename uses that allowance; preserve the current title unless first naming is demonstrably pending. Use the shortest clear noun phrase for the main module, system, component or file, usually one to four words, such as `WeatherManager`, `Pantone Helper` or `BOM System`. Prefer exact identifiers; omit actions, status and request descriptions. Read back the result. Rename a titled session only when the user explicitly asks.
 
 Resolve unambiguous spelling errors in function, feature or task names from authoritative source or context. Use the verified name in titles, plans, updates, labels and results. Clarify only ambiguous targets. Preserve literal quotations, data, proper names and exact identifiers. Show original spelling only for an exact reference or diagnostic.
 
 ## Carry out the task
 
-Run [Workflow's cleanup checkpoint](../workflow-skill/references/task-resource-lifecycle.md#task-transition-cleanup-checkpoint) before each request or work unit, at delivery and finish. Reclaim confirmed disposable completed or obsolete support. Check registered abandoned runs and repair in-scope Cache naming violations.
+- Run [Workflow's cleanup checkpoint](../workflow-skill/references/task-resource-lifecycle.md#task-transition-cleanup-checkpoint) before each request or work unit, at delivery and finish. Reclaim confirmed disposable completed or obsolete support; repair in-scope Cache naming violations.
+- Before implementation, make [Workflow's unit cleanup plan](../workflow-skill/references/project-cache-artifact-policy.md#plan-before-producing-files). Keep support in project Cache from its first write, including delegated output and tool caches. [Release task resources](../workflow-skill/references/task-resource-lifecycle.md#clean-up-each-step) when each step finishes.
+- For Git changes, follow [Workflow's Git rules](../workflow-skill/SKILL.md#git) at start and resume; announce the branch and upstream. Honor explicit read-only, hold, local-only and no-push scope.
+- Start independent work promptly (parallel tool calls, subagents with disjoint writes) and join only when outputs are needed. Use [Monitor Mode](../workflow-skill/SKILL.md#monitor-mode) for supervision or repeated verification.
+- [Verify](../verify-skill/SKILL.md) consequential changes here at the smallest real boundary.
+- When AI-index inspection reports `compression.status: due`, follow [AI Index Compression](../management-skill/references/project-ai-index.md#ai-index-compression). Reconcile concise root guidance (CLAUDE.md or AGENTS.md) when a change needs it.
 
-Before implementation, make [Workflow's unit cleanup plan](../workflow-skill/references/project-cache-artifact-policy.md#plan-before-producing-files). Keep support in project Cache from its first write under the [project Cache artifact policy](../workflow-skill/references/project-cache-artifact-policy.md), including delegated output and tool caches. [Release task resources](../workflow-skill/references/task-resource-lifecycle.md#clean-up-each-step) when each step finishes and verify final cleanup before reporting the task complete.
+## Close out
 
-For Git changes, follow [Workflow's branch ownership](../workflow-skill/SKILL.md#git-branch-ownership) at start and resume. Use [immediate local commits](../workflow-skill/SKILL.md#immediate-local-commits) as each unit is saved, then complete the [verification and delivery transaction](../workflow-skill/SKILL.md#execute). Announce the branch and upstream. Honor explicit read-only, hold, local-only and no-push scope.
-
-Start independent work promptly and join it only when needed. Use [Monitor Mode](../workflow-skill/SKILL.md#monitor-mode) for supervision or repeated verification, with worker selection by module ownership and authorization.
-
-[Verify](../verify-skill/SKILL.md) consequential changes here at the smallest real boundary. For every identifiable project task, including questions and investigations, complete [inline project guidance, memory and resource closure](../project-memory-skill/SKILL.md#inline-guidance-memory-and-resource-closure) in this chat. Honor explicit read-only, no-delete and hold limits and first-index consent. Read back each outcome independently and record actual skips or pending causes. Preserve active work and user review/reuse.
+For every identifiable project task, including questions and investigations, finish in this session: update the AI index for project changes, record durable facts with [Project Memory's inline closeout](../project-memory-skill/SKILL.md#inline-closeout), and release task resources ([Workflow](../workflow-skill/SKILL.md#cleanup)). Honor read-only, no-delete and hold limits and first-index consent. Read back each outcome and report real skips or pending causes. Then give the [Skill and memory report](#mandatory-visible-skill-reporting).

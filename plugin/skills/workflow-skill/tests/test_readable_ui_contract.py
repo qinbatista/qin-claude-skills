@@ -21,7 +21,7 @@ class ReadableUIContractTests(unittest.TestCase):
         self.assertLess(len(text.split()), 1000)
 
     def test_global_and_workflow_entries_activate_for_non_code_presentations(self):
-        for entry in ("task-analyze-skill/assets/global-agents-entry-rule.md", "workflow-skill/SKILL.md"):
+        for entry in ("workflow-skill/SKILL.md",):
             text = (ROOT / entry).read_text()
             with self.subTest(entry=entry):
                 self.assertIn("readable-ui.md", text)

@@ -41,10 +41,14 @@ SCRIPT_CANDIDATES = [
 SECTION_HEADING_PATTERN = re.compile(r"^(#{1,6})\s+(.*)$")
 LINK_PATTERN = re.compile(r"\[[^\]]+\]\(([^)]+)\)")
 COMMAND_PATH_PATTERN = re.compile(
-    r"(?P<quote>[`\"'])(?P<quoted_path>(?:<codex-home>[\\/]skills[\\/]|~[\\/]\.(?:agents|codex)[\\/]skills[\\/]|[A-Za-z]:[\\/]|[\\/]{1,2}|\.{1,2}[\\/]|[\w.-]+[\\/])(?:(?!(?P=quote))[^\r\n])*\.(?:py|sh|applescript))(?P=quote)"
-    r"|(?<![\w./\\~<:-])(?:(?:<codex-home>[\\/]skills[\\/]|~[\\/]\.(?:agents|codex)[\\/]skills[\\/]|[A-Za-z]:[\\/]|[\\/]{1,2}|\.{1,2}[\\/])(?:[\w.-]+[\\/])*|(?:[\w.-]+[\\/])+)[\w.-]+\.(?:py|sh|applescript)\b"
+    r"(?P<quote>[`\"'])(?P<quoted_path>(?:\$\{CLAUDE_(?:SKILL_DIR|PLUGIN_ROOT)\}[\\/]|~[\\/]\.claude[\\/]skills[\\/]|[A-Za-z]:[\\/]|[\\/]{1,2}|\.{1,2}[\\/]|[\w.-]+[\\/])(?:(?!(?P=quote))[^\r\n])*\.(?:py|sh|applescript))(?P=quote)"
+    r"|(?<![\w./\\~<:-])(?:(?:\$\{CLAUDE_(?:SKILL_DIR|PLUGIN_ROOT)\}[\\/]|~[\\/]\.claude[\\/]skills[\\/]|[A-Za-z]:[\\/]|[\\/]{1,2}|\.{1,2}[\\/])(?:[\w.-]+[\\/])*|(?:[\w.-]+[\\/])+)[\w.-]+\.(?:py|sh|applescript)\b"
 )
 LIST_ITEM_PATTERN = re.compile(r"^\s*(?:[-*]|\d+\.)\s+")
+SKILL_DIR_TOKEN = "${CLAUDE_SKILL_DIR}/"
+PLUGIN_ROOT_TOKEN = "${CLAUDE_PLUGIN_ROOT}/"
+INSTALLED_SKILLS_PREFIX = "~/.claude/skills/"
+COMMAND_PREFIXES = ("/", "./", "../", SKILL_DIR_TOKEN, PLUGIN_ROOT_TOKEN, INSTALLED_SKILLS_PREFIX, "skills/")
 
 
 @dataclass
@@ -116,7 +120,7 @@ def resolve_skills_root(skills_root: str) -> Path:
 
 def find_repo_root(start_path: Path) -> Path:
     for _path in [start_path, *start_path.parents]:
-        if (_path / ".git").exists() or (_path / "AGENTS.md").exists():
+        if (_path / ".git").exists() or (_path / "CLAUDE.md").exists() or (_path / "AGENTS.md").exists():
             return _path
     return Path.cwd()
 
@@ -185,13 +189,26 @@ def resolve_reference(raw_path: str, skill_dir: Path, repo_root: Path) -> Path |
     _clean_path = raw_path.split("#", 1)[0].strip().replace("\\", "/")
     if not _clean_path or re.match(r"^[a-z]+://", _clean_path):
         return None
-    for _prefix in ("~/.agents/skills/", "<codex-home>/skills/", "~/.codex/skills/", "skills/"):
-        if _clean_path.startswith(_prefix):
-            _suffix = Path(_clean_path.removeprefix(_prefix))
-            for _candidate in (repo_root / _suffix, repo_root / "skills" / _suffix):
-                if _candidate.exists():
-                    return _candidate.resolve()
-            return (repo_root / _suffix).resolve()
+    if _clean_path.startswith(SKILL_DIR_TOKEN):
+        return (skill_dir / _clean_path[len(SKILL_DIR_TOKEN):]).resolve()
+    _skills_root = skill_dir.parent
+    for _prefix in (PLUGIN_ROOT_TOKEN, INSTALLED_SKILLS_PREFIX, "skills/"):
+        if not _clean_path.startswith(_prefix):
+            continue
+        _suffix = Path(_clean_path[len(_prefix):])
+        _parts = _suffix.parts
+        _candidates = [repo_root / _suffix, repo_root / "skills" / _suffix, _skills_root / _suffix]
+        # A plugin path names the plugin's skills/ folder; an installed pack path names the pack folder first.
+        if _prefix == PLUGIN_ROOT_TOKEN:
+            _candidates.insert(0, _skills_root.parent / _suffix)
+            if len(_parts) > 1 and _parts[0] == "skills":
+                _candidates.append(_skills_root.joinpath(*_parts[1:]))
+        if _prefix == INSTALLED_SKILLS_PREFIX and len(_parts) > 2 and _parts[1] == "skills":
+            _candidates.append(_skills_root.joinpath(*_parts[2:]))
+        for _candidate in _candidates:
+            if _candidate.exists():
+                return _candidate.resolve()
+        return (repo_root / _suffix).resolve()
     _path = Path(_clean_path).expanduser()
     if _path.is_absolute():
         return _path
@@ -221,7 +238,7 @@ def extract_command_paths(text: str, skill_dir: Path, repo_root: Path) -> tuple[
         _raw_path = _match.group("quoted_path") or _match.group(0)
         _normalized_path = _raw_path.replace("\\", "/")
         _path_parts = [part.casefold() for part in _normalized_path.split("/")]
-        _has_explicit_command_prefix = _normalized_path.startswith(("/", "./", "../", "~/.agents/skills/", "<codex-home>/skills/", "~/.codex/skills/", "skills/")) or re.match(r"^[A-Za-z]:/", _normalized_path) is not None
+        _has_explicit_command_prefix = _normalized_path.startswith(COMMAND_PREFIXES) or re.match(r"^[A-Za-z]:/", _normalized_path) is not None
         if not _has_explicit_command_prefix and not any(_part in {"bin", "plugins", "scripts", "tools"} for _part in _path_parts):
             continue
         _resolved_path = resolve_reference(_raw_path, skill_dir, repo_root)

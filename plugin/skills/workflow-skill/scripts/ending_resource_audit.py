@@ -3,7 +3,7 @@
 
 Task liveness and purpose decisions come from fresh owning-tool readbacks. This
 helper reuses the producer ledger's identity, consumer, lock and deletion rules;
-it never controls processes, applications or Codex chats itself.
+it never controls processes, applications or Claude Code sessions itself.
 """
 
 from __future__ import annotations

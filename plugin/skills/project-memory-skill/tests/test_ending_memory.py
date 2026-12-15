@@ -9,13 +9,26 @@ from pathlib import Path
 from unittest import mock
 
 
-ARTIFACT_PROJECT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ARTIFACT_PROJECT / "workflow-skill" / "scripts"))
+SKILLS_ROOT = Path(__file__).resolve().parents[2]
+# The repository root (above plugin/skills) owns the ignored Cache used by tests.
+ARTIFACT_PROJECT = SKILLS_ROOT.parents[1]
+sys.path.insert(0, str(SKILLS_ROOT / "workflow-skill" / "scripts"))
 from task_artifact_paths import resolve_task_artifact_root, validate_external_directory
 
 
 SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
-SUPPORTED_RUNTIME = Path(os.environ.get("PROJECT_MEMORY_TEST_RUNTIME", SCRIPTS.parents[2] / "qin-llm-wiki/qin_llm_wiki/templates/vault/AI Memory/ai_memory.py"))
+
+
+def _supported_runtime():
+    configured = os.environ.get("PROJECT_MEMORY_TEST_RUNTIME")
+    if configured:
+        return Path(configured)
+    spec = importlib.util.find_spec("qin_llm_wiki")
+    package = Path(spec.origin).parent if spec is not None and spec.origin else SCRIPTS
+    return package / "templates" / "vault" / "AI Memory" / "ai_memory.py"
+
+
+SUPPORTED_RUNTIME = _supported_runtime()
 sys.path.insert(0, str(SCRIPTS))
 SPEC = importlib.util.spec_from_file_location("ending_memory", SCRIPTS / "ending_memory.py")
 MODULE = importlib.util.module_from_spec(SPEC)
@@ -81,11 +94,25 @@ class EndingMemoryTests(unittest.TestCase):
     def test_no_durable_outcome_is_skipped(self):
         self.assertEqual(self.closeout({})["reason"], "no_durable_information")
 
-    def test_local_store_argument_is_refused(self):
-        with mock.patch.object(MODULE.memory, "_resolve_vault", return_value=self.vault):
-            with self.assertRaisesRegex(ValueError, "Codex-local memory stores are retired"):
-                self.closeout(store=self.root / "memory")
+    def test_client_local_store_option_is_absent(self):
+        with self.assertRaises(TypeError):
+            self.closeout(store=self.root / "memory")
+        with mock.patch("sys.argv", ["ending_memory.py", "--outcome", "outcome.json", "--project-root", str(self.project), "--store", str(self.root / "memory")]), mock.patch("sys.stderr"):
+            with self.assertRaises(SystemExit):
+                MODULE.main()
         self.assertFalse((self.root / "memory").exists())
+
+    def test_claude_session_is_recorded_as_vault_provenance_when_supported(self):
+        runtime_path = self.vault / "AI Memory" / "ai_memory.py"
+        runtime_path.write_text(RUNTIME.replace("def record_event(**fields):", "def record_event(session_id='', **fields):\n    fields['session_seen'] = session_id"), encoding="utf-8")
+        session = "019f2500-aaaa-7000-8000-123456789abc"
+        with mock.patch.dict(os.environ, {"CLAUDE_CODE_SESSION_ID": session}):
+            result = self.closeout()
+        self.assertEqual(result["status"], "written")
+        event = json.loads((self.vault / "AI Memory" / "events.jsonl").read_text().splitlines()[0])
+        self.assertEqual(event["session_seen"], session)
+        with mock.patch.dict(os.environ, {"CLAUDE_CODE_SESSION_ID": "not-a-session"}):
+            self.assertEqual(MODULE._session_fields(MODULE._vault_runtime(self.vault)), {})
 
     def test_observable_vault_write_and_duplicate_readback(self):
         with mock.patch.object(MODULE.memory, "_resolve_vault", return_value=self.vault):

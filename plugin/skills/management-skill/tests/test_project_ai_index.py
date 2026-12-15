@@ -38,6 +38,10 @@ class ProjectAIIndexTests(ProjectCacheTestCase):
         self.write("src/AGENTS.md", "Scoped source instructions must survive.\n")
         self.write("unrelated.txt", "uncommitted user work\n")
 
+    def assertNoRootGuidance(self):
+        for name in INDEX.ROOT_GUIDANCE_FILES:
+            self.assertFalse((self.project / name).exists(), name)
+
     def write(self, relative, content):
         path = self.project / relative
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -50,7 +54,7 @@ class ProjectAIIndexTests(ProjectCacheTestCase):
 
     def plan(self):
         prefix = INDEX.INDEX_DIRECTORY
-        contents = {"AGENTS.md": "# Project\nKeep original assets. Read [AI index](skills/ai-index/SKILL.md).\n", INDEX.SKILL_PATH: "---\nname: ai-index\ndescription: Route project work to its owning instructions.\n---\nRead [the index](index.json), then the selected module only.\n", INDEX.MANIFEST_PATH: json.dumps(self.manifest(), indent=2), f"{prefix}/rules/repository.md": "# Repository and assets\nPreserve unrelated changes and canonical assets.\n", f"{prefix}/rules/structure.md": "# Structure\nRequests belong in src; originals belong in assets.\n", f"{prefix}/rules/verification.md": "# Verification\nExercise the affected request and read its actual result.\n", f"{prefix}/modules/api.md": "# API\nRequest handler: src/api.py::request.\n", f"{prefix}/modules/assets.md": "# Assets\nUNRELATED_ASSET_DETAIL is scoped to asset tasks.\n"}
+        contents = {"CLAUDE.md": "# Project\nKeep original assets. Read [AI index](skills/ai-index/SKILL.md).\n", INDEX.SKILL_PATH: "---\nname: ai-index\ndescription: Route project work to its owning instructions.\n---\nRead [the index](index.json), then the selected module only.\n", INDEX.MANIFEST_PATH: json.dumps(self.manifest(), indent=2), f"{prefix}/rules/repository.md": "# Repository and assets\nPreserve unrelated changes and canonical assets.\n", f"{prefix}/rules/structure.md": "# Structure\nRequests belong in src; originals belong in assets.\n", f"{prefix}/rules/verification.md": "# Verification\nExercise the affected request and read its actual result.\n", f"{prefix}/modules/api.md": "# API\nRequest handler: src/api.py::request.\n", f"{prefix}/modules/assets.md": "# Assets\nUNRELATED_ASSET_DETAIL is scoped to asset tasks.\n"}
         return {"schema_version": 1, "project_root": str(self.project), "bootstrap_approved": True, "evidence": {"src/api.py": INDEX.file_hash(self.project / "src/api.py")}, "files": [{"path": relative, "expected_sha256": INDEX.file_hash(self.project / relative), "content": content} for relative, content in contents.items()]}
 
     def bootstrap(self):
@@ -95,6 +99,67 @@ class ProjectAIIndexTests(ProjectCacheTestCase):
         self.assertEqual((self.project / "unrelated.txt").read_text(), "uncommitted user work\n")
         self.assertFalse(list(self.work.glob("ai-index-recovery-*")))
 
+    def root_pointer_plan(self, root_name, *, existing=None):
+        plan = self.plan()
+        for record in plan["files"]:
+            if record["path"] == "CLAUDE.md":
+                record["path"] = root_name
+                record["expected_sha256"] = INDEX.file_hash(self.project / root_name)
+                record["content"] = (existing or "") + record["content"]
+        return plan
+
+    def test_only_claude_md_with_the_pointer_is_ready(self):
+        self.bootstrap()
+        self.assertEqual(sorted(name for name in INDEX.ROOT_GUIDANCE_FILES if (self.project / name).exists()), ["CLAUDE.md"])
+        result = INDEX.check_project(self.project)
+        self.assertEqual(result["status"], "ready", result["issues"])
+        self.assertIn("CLAUDE.md", result["guidance_hashes"])
+        self.assertFalse((self.project / "AGENTS.md").exists())
+
+    def test_nested_claude_md_or_an_existing_agents_md_may_carry_the_pointer(self):
+        for root_name in (".claude/CLAUDE.md", "AGENTS.md"):
+            with self.subTest(root=root_name):
+                for name in INDEX.ROOT_GUIDANCE_FILES:
+                    (self.project / name).unlink(missing_ok=True)
+                existing = None
+                if root_name == "AGENTS.md":
+                    existing = "# Shared rules\nKeep the shared rules.\n"
+                    self.write("AGENTS.md", existing)
+                plan = self.root_pointer_plan(root_name, existing=existing)
+                if root_name == ".claude/CLAUDE.md":
+                    next(record for record in plan["files"] if record["path"] == root_name)["content"] = "# Project\nRead [AI index](../skills/ai-index/SKILL.md).\n"
+                for record in plan["files"]:
+                    record["expected_sha256"] = INDEX.file_hash(self.project / record["path"])
+                result = INDEX.apply_plan(self.project, plan, self.work)
+                self.assertIn(result["status"], {"complete", "unchanged"}, result)
+                self.assertEqual(INDEX.check_project(self.project)["status"], "ready")
+                self.assertFalse((self.project / "CLAUDE.md").exists())
+                if existing:
+                    self.assertTrue((self.project / "AGENTS.md").read_text().startswith(existing))
+
+    def test_agents_md_is_never_created_or_deleted_by_a_plan(self):
+        created = self.root_pointer_plan("AGENTS.md")
+        result = INDEX.apply_plan(self.project, created, self.work)
+        self.assertEqual(result["status"], "pending")
+        self.assertIn("put the index pointer in CLAUDE.md", result["reason"])
+        self.assertNoRootGuidance()
+        self.assertFalse((self.project / INDEX.SKILL_PATH).exists())
+        self.write("AGENTS.md", "# Shared rules\n")
+        self.bootstrap()
+        removal = {"schema_version": 1, "project_root": str(self.project), "evidence": {}, "files": [{"path": "AGENTS.md", "expected_sha256": INDEX.file_hash(self.project / "AGENTS.md"), "content": None}]}
+        result = INDEX.apply_plan(self.project, removal, self.work)
+        self.assertEqual(result["status"], "pending")
+        self.assertIn("never deleted", result["reason"])
+        self.assertEqual((self.project / "AGENTS.md").read_text(), "# Shared rules\n")
+
+    def test_root_guidance_without_any_pointer_needs_review(self):
+        self.bootstrap()
+        self.write("CLAUDE.md", "# Project\nNo index route here.\n")
+        self.write("AGENTS.md", "# Shared rules\n")
+        result = INDEX.check_project(self.project)
+        self.assertEqual(result["status"], "needs_review")
+        self.assertTrue(any("CLAUDE.md, .claude/CLAUDE.md, AGENTS.md" in issue for issue in result["issues"]), result["issues"])
+
     def test_missing_index_repeats_approval_without_project_discovery(self):
         with mock.patch.object(INDEX, "validate_index", side_effect=AssertionError("content read before consent")), mock.patch.object(INDEX, "bootstrap_inventory", side_effect=AssertionError("tree discovery before consent")), mock.patch.object(INDEX, "shallow_structure", side_effect=AssertionError("directory listing before consent")):
             for phase in ("start", "end", "start"):
@@ -107,7 +172,7 @@ class ProjectAIIndexTests(ProjectCacheTestCase):
                 self.assertEqual(result["read_scope"], "index_presence_only")
                 self.assertNotIn("discovery", result)
                 self.assertNotIn("structure", result)
-        self.assertFalse((self.project / "AGENTS.md").exists())
+        self.assertNoRootGuidance()
         self.assertFalse((self.project / INDEX.MANIFEST_PATH).exists())
 
     def test_reference_scope_skips_real_cli_prompts_routes_and_writes(self):
@@ -345,7 +410,7 @@ class ProjectAIIndexTests(ProjectCacheTestCase):
                 self.assertIn("create", payload["question"])
                 self.assertNotIn("discovery", payload)
                 self.assertNotIn("structure", payload)
-        self.assertFalse((self.project / "AGENTS.md").exists())
+        self.assertNoRootGuidance()
 
     def test_code_target_cli_menu_selected_excerpt_and_moved_anchor(self):
         self.bootstrap()
@@ -484,7 +549,7 @@ class ProjectAIIndexTests(ProjectCacheTestCase):
 
     def test_changed_directory_source_maps_descendants_and_guidance_is_ignored(self):
         self.bootstrap()
-        result = INDEX.check_project(self.project, "end", ["assets/new.png", "AGENTS.md", INDEX.SKILL_PATH])
+        result = INDEX.check_project(self.project, "end", ["assets/new.png", "AGENTS.md", "CLAUDE.md", ".claude/CLAUDE.md", INDEX.SKILL_PATH])
         self.assertEqual(result["affected_modules"], ["assets"])
         self.assertEqual(result["unmapped_paths"], [])
 
@@ -498,7 +563,7 @@ class ProjectAIIndexTests(ProjectCacheTestCase):
         for record in plan["files"]:
             if record["path"] == INDEX.MANIFEST_PATH:
                 record["content"] = json.dumps(manifest)
-            if record["path"] == "AGENTS.md":
+            if record["path"] == "CLAUDE.md":
                 record["content"] += "All task submissions return a job ID.\n"
             if record["path"].endswith("/modules/api.md"):
                 record["content"] = None
@@ -508,7 +573,7 @@ class ProjectAIIndexTests(ProjectCacheTestCase):
         self.assertFalse((self.project / INDEX.INDEX_DIRECTORY / "modules/api.md").exists())
         self.assertEqual(INDEX.check_project(self.project, "end", ["src/jobs.py"])["affected_modules"], ["jobs"])
         self.assertEqual(INDEX.route_module(self.project, "api")["status"], "needs_review")
-        self.assertIn("job ID", (self.project / "AGENTS.md").read_text())
+        self.assertIn("job ID", (self.project / "CLAUDE.md").read_text())
 
     def test_dangling_sources_and_dependencies_are_reported(self):
         self.bootstrap()
@@ -528,7 +593,7 @@ class ProjectAIIndexTests(ProjectCacheTestCase):
                 if stale == "source":
                     self.write("src/api.py", "changed source\n")
                 else:
-                    self.write("AGENTS.md", "concurrent user guidance\n")
+                    self.write("CLAUDE.md", "concurrent user guidance\n")
                 before = {record["path"]: INDEX.file_hash(self.project / record["path"]) for record in plan["files"]}
                 result = INDEX.apply_plan(self.project, plan, self.work)
                 self.assertEqual(result["status"], "pending")
@@ -540,7 +605,7 @@ class ProjectAIIndexTests(ProjectCacheTestCase):
         result = INDEX.apply_plan(self.project, plan, self.work)
         self.assertEqual(result["status"], "pending")
         self.assertIn("missing document link", result["reason"])
-        self.assertFalse((self.project / "AGENTS.md").exists())
+        self.assertNoRootGuidance()
 
     def test_linked_subdocuments_are_checked_and_hashed_without_following_source_docs(self):
         self.bootstrap()
@@ -576,7 +641,7 @@ class ProjectAIIndexTests(ProjectCacheTestCase):
         result = INDEX.apply_plan(self.project, plan, self.work)
         self.assertEqual(result["status"], "pending", result)
         self.assertIn("missing document link", result["reason"])
-        self.assertFalse((self.project / "AGENTS.md").exists())
+        self.assertNoRootGuidance()
         self.assertFalse((self.project / extra).exists())
 
     def test_skill_requires_a_real_description_before_creation(self):
@@ -586,7 +651,7 @@ class ProjectAIIndexTests(ProjectCacheTestCase):
         result = INDEX.apply_plan(self.project, plan, self.work)
         self.assertEqual(result["status"], "pending")
         self.assertIn("nonempty frontmatter description", result["reason"])
-        self.assertFalse((self.project / "AGENTS.md").exists())
+        self.assertNoRootGuidance()
 
     def test_new_project_indexes_its_proposed_guidance_without_invented_code(self):
         empty = self.base / "empty-project"
@@ -594,13 +659,13 @@ class ProjectAIIndexTests(ProjectCacheTestCase):
         plan = self.plan()
         plan.update({"project_root": str(empty), "evidence": {}})
         manifest = self.manifest()
-        manifest["modules"] = [{"id": "project", "summary": "Initial project scope", "document": f"{INDEX.INDEX_DIRECTORY}/modules/api.md", "sources": ["AGENTS.md"], "dependencies": []}]
+        manifest["modules"] = [{"id": "project", "summary": "Initial project scope", "document": f"{INDEX.INDEX_DIRECTORY}/modules/api.md", "sources": ["CLAUDE.md"], "dependencies": []}]
         next(record for record in plan["files"] if record["path"] == INDEX.MANIFEST_PATH)["content"] = json.dumps(manifest)
         empty_work = empty / "Cache/temp-ai-index"
         empty_work.mkdir(parents=True)
         result = INDEX.apply_plan(empty, plan, empty_work)
         self.assertEqual(result["status"], "complete", result)
-        self.assertEqual(INDEX.route_module(empty, "project")["sources"], ["AGENTS.md"])
+        self.assertEqual(INDEX.route_module(empty, "project")["sources"], ["CLAUDE.md"])
         self.assertFalse((empty / "src").exists())
 
     def test_replaying_bootstrap_preimages_is_pending_not_blindly_retried(self):
@@ -612,12 +677,12 @@ class ProjectAIIndexTests(ProjectCacheTestCase):
         self.assertEqual(INDEX.check_project(self.project)["status"], "ready")
 
     def test_forbidden_targets_path_aliases_and_empty_content_are_rejected(self):
-        for target in ("../outside.md", "src/api.py", "plugins/ai-index/SKILL.md", "src/AGENTS.md", f"{INDEX.INDEX_DIRECTORY}/AGENTS.md", f"{INDEX.INDEX_DIRECTORY}/../escape.md", "C:/AGENTS.md", ".agents\\skills\\ai-index\\SKILL.md"):
+        for target in ("../outside.md", "src/api.py", "plugins/ai-index/SKILL.md", "src/AGENTS.md", f"{INDEX.INDEX_DIRECTORY}/AGENTS.md", "src/CLAUDE.md", f"{INDEX.INDEX_DIRECTORY}/CLAUDE.md", ".claude/skills/CLAUDE.md", "claude.md", f"{INDEX.INDEX_DIRECTORY}/../escape.md", "C:/AGENTS.md", ".agents\\skills\\ai-index\\SKILL.md"):
             with self.subTest(target=target):
                 plan = self.plan()
                 plan["files"].append({"path": target, "expected_sha256": None, "content": "prohibited"})
                 self.assertEqual(INDEX.apply_plan(self.project, plan, self.work)["status"], "pending")
-                self.assertFalse((self.project / "AGENTS.md").exists())
+                self.assertNoRootGuidance()
         plan = self.plan()
         plan["files"][0]["content"] = " "
         self.assertEqual(INDEX.apply_plan(self.project, plan, self.work)["status"], "pending")
@@ -648,7 +713,7 @@ class ProjectAIIndexTests(ProjectCacheTestCase):
             INDEX.apply_plan(self.project, self.plan(), self.project / "Cache")
 
     def test_write_failure_rolls_back_and_releases_cooperative_lock(self):
-        self.write("AGENTS.md", "old root instructions\n")
+        self.write("CLAUDE.md", "old root instructions\n")
         plan = self.plan()
         writer = INDEX.write_guidance
 
@@ -661,25 +726,25 @@ class ProjectAIIndexTests(ProjectCacheTestCase):
             result = INDEX.apply_plan(self.project, plan, self.work)
         self.assertEqual(result["status"], "pending")
         self.assertEqual(result["unresolved"], [])
-        self.assertEqual((self.project / "AGENTS.md").read_text(), "old root instructions\n")
+        self.assertEqual((self.project / "CLAUDE.md").read_text(), "old root instructions\n")
         self.assertFalse((self.project / ".agents").exists())
         self.assertFalse(list(self.base.glob("artifacts/*/ai-index.lock")))
 
     def test_rollback_preserves_newer_writer_and_retains_exact_recovery(self):
-        self.write("AGENTS.md", "old root instructions\n")
+        self.write("CLAUDE.md", "old root instructions\n")
         plan = self.plan()
         writer = INDEX.write_guidance
 
         def concurrent_failure(target, content):
             if target == self.project / INDEX.SKILL_PATH:
-                (self.project / "AGENTS.md").write_text("newer user's edit\n", encoding="utf-8")
+                (self.project / "CLAUDE.md").write_text("newer user's edit\n", encoding="utf-8")
                 raise OSError("injected failure after external edit")
             writer(target, content)
 
         with mock.patch.object(INDEX, "write_guidance", side_effect=concurrent_failure):
             result = INDEX.apply_plan(self.project, plan, self.work)
-        self.assertEqual(result["unresolved"], ["AGENTS.md"])
-        self.assertEqual((self.project / "AGENTS.md").read_text(), "newer user's edit\n")
+        self.assertEqual(result["unresolved"], ["CLAUDE.md"])
+        self.assertEqual((self.project / "CLAUDE.md").read_text(), "newer user's edit\n")
         saved = json.loads(Path(result["recovery"]).read_text())
         self.assertEqual(saved["project_root"], str(self.project))
 
@@ -690,7 +755,7 @@ class ProjectAIIndexTests(ProjectCacheTestCase):
         result = INDEX.apply_plan(self.project, self.plan(), self.work)
         self.assertEqual(result["status"], "pending")
         self.assertEqual(json.loads(lock.read_text())["token"], "another-writer")
-        self.assertFalse((self.project / "AGENTS.md").exists())
+        self.assertNoRootGuidance()
 
     def test_missing_index_inventory_prunes_generated_folders_and_nested_projects(self):
         self.write("data/generated/AGENTS.md", "not project guidance")
@@ -713,16 +778,16 @@ class ProjectAIIndexTests(ProjectCacheTestCase):
 
     def test_large_root_advisory_never_erases_rules(self):
         self.bootstrap()
-        source = (self.project / "AGENTS.md").read_text() + " preserve" * 900
-        self.write("AGENTS.md", source)
+        source = (self.project / "CLAUDE.md").read_text() + " preserve" * 900
+        self.write("CLAUDE.md", source)
         result = INDEX.check_project(self.project)
-        self.assertTrue(any("AGENTS.md exceeds" in warning for warning in result["advisories"]))
-        self.assertEqual((self.project / "AGENTS.md").read_text(), source)
+        self.assertTrue(any("CLAUDE.md exceeds" in warning for warning in result["advisories"]))
+        self.assertEqual((self.project / "CLAUDE.md").read_text(), source)
 
     def test_compression_cli_detects_growth_and_clears_after_reviewed_apply(self):
         self.bootstrap()
         stable = {item["path"]: item["content"] for item in self.plan()["files"]}
-        root = "AGENTS.md"
+        root = "CLAUDE.md"
         module = f"{INDEX.INDEX_DIRECTORY}/modules/api.md"
         skill = INDEX.SKILL_PATH
         manifest = INDEX.MANIFEST_PATH

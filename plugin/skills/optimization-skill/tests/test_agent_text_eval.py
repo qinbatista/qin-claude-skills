@@ -9,6 +9,8 @@ from pathlib import Path
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+# Test scratch belongs to the repository that owns plugin/skills: its Cache is ignored there.
+ARTIFACT_PROJECT = REPO_ROOT.parents[1]
 sys.path.insert(0, str(REPO_ROOT / "workflow-skill" / "scripts"))
 from task_artifact_paths import task_artifact_scope
 
@@ -24,7 +26,7 @@ SPEC.loader.exec_module(EVAL_MOD)
 
 class AgentTextEvalTests(unittest.TestCase):
     def setUp(self):
-        scope = task_artifact_scope(REPO_ROOT, "agent-text-eval-tests")
+        scope = task_artifact_scope(ARTIFACT_PROJECT, "agent-text-eval-tests")
         self.cache = scope.__enter__()
         self.addCleanup(scope.__exit__, None, None, None)
 
@@ -124,7 +126,7 @@ class AgentTextEvalTests(unittest.TestCase):
             leaky_log = base / "leaky.jsonl"
             leaky_events = [
                 {"role": "system", "content": "Injected <!-- qin-ai-index-startup --> rule"},
-                {"type": "item.completed", "item": {"type": "command_execution", "command": "cat ~/.codex/AGENTS.md && cat skills/demo-skill/SKILL.md"}},
+                {"type": "item.completed", "item": {"type": "command_execution", "command": "cat ~/.claude/CLAUDE.md && cat skills/demo-skill/SKILL.md"}},
             ]
             leaky_log.write_text("\n".join(json.dumps(event) for event in leaky_events) + "\n", encoding="utf-8")
             leaky_res = self._run_cli("audit-transcript", str(leaky_log), "--repo-root", str(repo), "--condition-files", json.dumps(["AGENTS.md"]), "--leak-marker", "<!-- qin-ai-index-startup -->")
@@ -133,6 +135,33 @@ class AgentTextEvalTests(unittest.TestCase):
             self.assertTrue(leaky_payload["leak_detected"])
             kinds = {item["kind"] for item in leaky_payload["leaks"]}
             self.assertEqual(kinds, {"forbidden_prefix", "out_of_condition_doc", "system_prompt_leak"})
+
+    def test_audit_transcript_reads_claude_stream_json_tool_calls(self):
+        with tempfile.TemporaryDirectory(dir=self.cache) as directory:
+            base = Path(directory)
+            repo = base / "repo"
+            self._init_sample_repo(repo)
+            (repo / ".claude" / "skills" / "local").mkdir(parents=True)
+            (repo / ".claude" / "skills" / "local" / "SKILL.md").write_text("---\nname: local\ndescription: Local.\n---\n# Local\n", encoding="utf-8")
+            (repo / ".claude" / "agents").mkdir()
+            (repo / ".claude" / "agents" / "reviewer.md").write_text("Review diffs.\n", encoding="utf-8")
+            categories = {item["path"]: item["category"] for item in EVAL_MOD.inventory_repo(repo)["files"]}
+            self.assertEqual(categories[".claude/skills/local/SKILL.md"], "skill")
+            self.assertEqual(categories[".claude/agents/reviewer.md"], "claude_extension")
+            events = [
+                {"type": "system", "subtype": "init", "cwd": str(repo)},
+                {"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "toolu_1", "name": "Read", "input": {"file_path": str(repo / "docs/architecture.md")}}]}},
+                {"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "toolu_2", "name": "Bash", "input": {"command": "cat AGENTS.md ~/.claude/skills/other/SKILL.md"}}]}},
+                {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "toolu_2", "content": "ok"}]}},
+            ]
+            log = base / "claude.jsonl"
+            log.write_text("\n".join(json.dumps(event) for event in events) + "\n", encoding="utf-8")
+            result = self._run_cli("audit-transcript", str(log), "--repo-root", str(repo), "--condition-files", json.dumps(["AGENTS.md", "docs/architecture.md"]))
+            self.assertEqual(result.returncode, 1, result.stderr)
+            payload = json.loads(result.stdout)
+            self.assertEqual(payload["opened_condition_files"], ["AGENTS.md", "docs/architecture.md"])
+            self.assertEqual([item["kind"] for item in payload["leaks"]], ["forbidden_prefix"])
+            self.assertTrue(payload["leaks"][0]["target"].endswith("/.claude/skills/other/SKILL.md"))
 
     def test_blind_strips_identifying_metadata_and_keeps_sealed_key_separate(self):
         with tempfile.TemporaryDirectory(dir=self.cache) as directory:
@@ -181,7 +210,7 @@ class AgentTextEvalTests(unittest.TestCase):
             for cond, scores, probes, leaked, opened, never_opened, fmodes in condition_specs:
                 for rep_idx, score in enumerate(scores, start=1):
                     blind_id = f"sample-{idx + 1:02d}"
-                    runs.append({"condition": cond, "replicate": rep_idx, "task_id": "t1", "diff_path": "d.patch", "probe_passed": probes[rep_idx - 1], "transcript_audit": {"opened_condition_files": opened, "never_opened_condition_files": never_opened, "leak_detected": leaked, "leaks": [{"kind": "forbidden_prefix", "target": "~/.codex"}] if leaked else []}})
+                    runs.append({"condition": cond, "replicate": rep_idx, "task_id": "t1", "diff_path": "d.patch", "probe_passed": probes[rep_idx - 1], "transcript_audit": {"opened_condition_files": opened, "never_opened_condition_files": never_opened, "leak_detected": leaked, "leaks": [{"kind": "forbidden_prefix", "target": "~/.claude"}] if leaked else []}})
                     key_samples[blind_id] = {"condition": cond, "replicate": rep_idx, "task_id": "t1", "run_index": idx}
                     grades.append({"blind_id": blind_id, "score": score, "failure_modes": fmodes[rep_idx - 1]})
                     idx += 1

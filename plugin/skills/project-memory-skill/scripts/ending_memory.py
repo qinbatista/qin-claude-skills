@@ -4,6 +4,7 @@
 import argparse
 import hashlib
 import importlib.util
+import inspect
 import json
 import re
 from contextlib import ExitStack
@@ -130,13 +131,21 @@ def _vault_runtime(vault_path):
     return runtime
 
 
-def closeout(payload, *, project_root, store=None, vault=None):
+def _session_fields(runtime):
+    """Attach the Claude session as vault provenance when the runtime supports it."""
+    session = memory.claude_session_id()
+    try:
+        parameters = inspect.signature(runtime.record_event).parameters
+    except (TypeError, ValueError):
+        return {}
+    return {"session_id": session} if session and "session_id" in parameters else {}
+
+
+def closeout(payload, *, project_root, vault=None):
     root = Path(project_root).expanduser().resolve()
     if not root.is_dir():
         raise ValueError("project root must exist")
     validate_outcome(payload)
-    if store is not None:
-        raise ValueError("Codex-local memory stores are retired; use the configured Obsidian vault")
     has_facts = payload.get("durable") is not False and bool(set(payload) - {"durable", "consolidation", "expected_index_sha256"})
     consolidation = knowledge.normalize_consolidation(payload.get("consolidation"))
     fields = {key: value for key, value in payload.items() if key != "durable"}
@@ -213,6 +222,7 @@ def closeout(payload, *, project_root, store=None, vault=None):
             summary=fields["summary"], reason=fields["reason"], result=fields["result"],
             verification_status=verification_status, files=files, verification=verification,
             module_change_values=module_changes, decisions=decisions, risks=fields.get("risks") or [],
+            **_session_fields(runtime),
         )
         event_id = result["event_id"]
         events = runtime._read_events(runtime.EVENTS_PATH)
@@ -240,7 +250,6 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--outcome", type=Path, required=True)
     parser.add_argument("--project-root", type=Path, required=True)
-    parser.add_argument("--store", type=Path, help="Retired; Codex-local memory stores are not supported")
     parser.add_argument("--vault", type=Path)
     args = parser.parse_args()
     payload = json.loads(args.outcome.read_text(encoding="utf-8"))

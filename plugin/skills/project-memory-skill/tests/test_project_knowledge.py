@@ -11,12 +11,13 @@ from pathlib import Path
 from unittest import mock
 
 
-ARTIFACT_PROJECT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ARTIFACT_PROJECT / "workflow-skill" / "scripts"))
+ROOT = Path(__file__).resolve().parents[2]
+# The repository root (above plugin/skills) owns the ignored Cache used by tests.
+ARTIFACT_PROJECT = ROOT.parents[1]
+sys.path.insert(0, str(ROOT / "workflow-skill" / "scripts"))
 from task_artifact_paths import resolve_task_artifact_root, validate_external_directory
 
 
-ROOT = Path(__file__).resolve().parents[2]
 SCRIPTS = ROOT / "project-memory-skill" / "scripts"
 sys.path.insert(0, str(SCRIPTS))
 sys.path.insert(0, str(ROOT / "code-skill" / "scripts"))
@@ -32,6 +33,9 @@ class ProjectKnowledgeTests(unittest.TestCase):
         cache.mkdir(parents=True, exist_ok=True)
         if override is None:
             self.addCleanup(cache.rmdir)
+        environment = mock.patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": "", "CLAUDE_OBSIDIAN_VAULT": ""})
+        environment.start()
+        self.addCleanup(environment.stop)
         self.temporary = tempfile.TemporaryDirectory(prefix="temp-project-knowledge-", dir=cache)
         self.addCleanup(self.temporary.cleanup)
         self.root = Path(self.temporary.name)
@@ -451,7 +455,7 @@ class ProjectKnowledgeTests(unittest.TestCase):
         shutil.copytree(self.project, project)
         ordinary = home / "Documents" / collection / "Independent"
         ordinary.mkdir()
-        package = home / ".agents" / "skills" / knowledge.memory.COMPANION_OWNER_FILE
+        package = home / ".claude" / "skills" / knowledge.memory.COMPANION_PACK_NAMES[0] / knowledge.memory.COMPANION_OWNER_FILE
         package.parent.mkdir(parents=True)
         rows = [[relative, "Ledger"], [(collection / "Ledger").as_posix(), "Ledger"]]
         package.write_text(json.dumps({"schema_version": 1, "document_roots": rows}), encoding="utf-8")

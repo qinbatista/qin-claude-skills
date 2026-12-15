@@ -11,11 +11,13 @@ CHECKER_PATH = Path(__file__).resolve().parents[1] / "scripts" / "skill_platform
 CHECKER_SPEC = importlib.util.spec_from_file_location("skill_platform_check", CHECKER_PATH)
 skill_platform_check = importlib.util.module_from_spec(CHECKER_SPEC)
 CHECKER_SPEC.loader.exec_module(skill_platform_check)
-SYNC_PATH = Path(__file__).resolve().parents[2] / "management-skill" / "scripts" / "sync_global_skills.py"
-SYNC_SPEC = importlib.util.spec_from_file_location("sync_global_skills", SYNC_PATH)
-sync_global_skills = importlib.util.module_from_spec(SYNC_SPEC)
-SYNC_SPEC.loader.exec_module(sync_global_skills)
 SKILLS_DIR = Path(__file__).resolve().parents[2]
+BASELINE_PATH = SKILLS_DIR / "code-skill" / "assets" / "skill-platform-baseline.json"
+
+
+def pack_skill_names(skills_dir=SKILLS_DIR):
+    """The Skills this pack ships: direct children with a SKILL.md entry."""
+    return {path.name for path in skills_dir.iterdir() if path.is_dir() and not path.name.startswith(".") and (path / "SKILL.md").is_file()}
 
 
 class SkillPlatformCheckTest(unittest.TestCase):
@@ -31,11 +33,17 @@ class SkillPlatformCheckTest(unittest.TestCase):
     def empty_baseline(self):
         return {"schema_version": skill_platform_check.SCHEMA_VERSION, "generated_by": skill_platform_check.BASELINE_GENERATOR, "findings": []}
 
-    def test_repository_baseline_only_names_approved_public_skills(self):
-        baseline_path = SKILLS_DIR / "code-skill" / "assets" / "skill-platform-baseline.json"
-        baseline = json.loads(baseline_path.read_text(encoding="utf-8"))
+    def test_repository_baseline_only_names_pack_skills(self):
+        baseline = json.loads(BASELINE_PATH.read_text(encoding="utf-8"))
         owners = {finding["relative_path"].split("/", 1)[0] for finding in baseline["findings"]}
-        self.assertTrue(owners.issubset(sync_global_skills.APPROVED_GLOBAL_SKILL_NAMES))
+        self.assertTrue(owners.issubset(pack_skill_names()), owners - pack_skill_names())
+
+    def test_repository_baseline_has_no_stale_findings(self):
+        # A baseline entry for a removed or repaired file would silently excuse a future regression there.
+        baseline = json.loads(BASELINE_PATH.read_text(encoding="utf-8"))
+        current = {finding["fingerprint"] for finding in skill_platform_check.collect_findings(SKILLS_DIR)}
+        stale = [f"{finding['relative_path']}:{finding.get('line')}" for finding in baseline["findings"] if finding["fingerprint"] not in current]
+        self.assertEqual(stale, [], "regenerate code-skill/assets/skill-platform-baseline.json with write-baseline")
 
     def test_portable_python_helper_passes(self):
         temporary_directory, root = self.fixture_root("from pathlib import Path\nimport os\nimport shutil\nimport tempfile\nhome = Path.home()\ncache = os.getenv('CACHE_DIR')\ntemporary = tempfile.gettempdir()\ntool = shutil.which('git')\n")
@@ -176,19 +184,21 @@ class SkillPlatformCheckTest(unittest.TestCase):
             helper_path.write_text("import subprocess\nsubprocess.run(['osascript'])\nsubprocess.run(['osascript'])\n", encoding="utf-8")
             self.assertEqual(len(skill_platform_check.new_findings(skill_platform_check.collect_findings(root), baseline)), 1)
 
-    def test_publisher_fails_before_mutating_repository(self):
+    def test_pack_gate_rejects_a_newly_introduced_unguarded_command(self):
         with tempfile.TemporaryDirectory() as temporary_name:
-            root = Path(temporary_name)
-            staged_skills = root / "skills"
-            shutil.copytree(SKILLS_DIR, staged_skills, ignore=shutil.ignore_patterns("Cache", "cache", "work", "__pycache__"))
+            staged_skills = Path(temporary_name) / "skills"
+            shutil.copytree(SKILLS_DIR, staged_skills, ignore=shutil.ignore_patterns("Cache", "cache", "work", "__pycache__", "tests"))
+            names = pack_skill_names(staged_skills)
+            staged_baseline = staged_skills / "code-skill" / "assets" / "skill-platform-baseline.json"
             introduced_path = staged_skills / "code-skill" / "scripts" / "introduced.py"
             introduced_path.write_text("import subprocess\nsubprocess.run(['cmd.exe', '/c', 'echo'])\n", encoding="utf-8")
-            repository_dir = root / "repository"
-            repository_dir.mkdir()
-            (repository_dir / "sentinel.txt").write_text("unchanged", encoding="utf-8")
-            with self.assertRaisesRegex(RuntimeError, "SPG002"):
-                sync_global_skills.prepare_repository_snapshot(repository_dir, staged_skills)
-            self.assertEqual((repository_dir / "sentinel.txt").read_text(encoding="utf-8"), "unchanged")
+            with self.assertRaisesRegex(RuntimeError, "SPG002") as raised:
+                skill_platform_check.assert_skill_platform_safe(staged_skills, staged_baseline, selected_skill_names=names)
+            self.assertIn("code-skill/scripts/introduced.py", str(raised.exception))
+            introduced_path.unlink()
+            for owner in ("workflow-skill", "verify-skill", "code-skill", "optimization-skill"):
+                with self.subTest(owner=owner):
+                    self.assertEqual(skill_platform_check.assert_skill_platform_safe(staged_skills, staged_baseline, selected_skill_names={owner}), [])
 
 
 if __name__ == "__main__":

@@ -42,6 +42,7 @@ STALE_SECONDS = 24 * 3600
 LEGACY_RETENTION_SECONDS = 72 * 3600
 PROTECTED_STATES = {"retained", "recovery", "blocked"}
 STATES = PROTECTED_STATES | {"working", "complete", "obsolete"}
+# The resource-ledger file names are an on-disk format shared with the Codex edition.
 BARRIERS = {".git", ".keep", ".retain", ".task-cache-retain", ".codex-task-resource-owner.json", ".codex-task-resource-ledger.json"}
 MAX_ENTRIES = 1000000
 MAX_PLAN_BYTES = 256 * 1024 * 1024
@@ -190,11 +191,10 @@ def _cleanup_base(project, artifact_root=None):
     artifacts._check_ancestors(base)
     if _same_directory(base, project / "Cache"):
         return artifacts.resolve_artifact_base(project)
-    codex = Path(os.environ.get("CODEX_HOME", Path.home() / ".codex")).resolve(strict=False)
-    if (base == Path(base.anchor) or base == Path.home() or artifacts._codex_component(base)
-            or any(artifacts._within(base, owner) for owner in (project, codex, Path.home() / ".agents"))
+    if (base == Path(base.anchor) or base == Path.home() or artifacts._in_client_storage(base)
+            or artifacts._within(base, project)
             or any((owner / ".git").exists() for owner in (base, *base.parents))):
-        raise ValueError("legacy cleanup must remain outside projects and Codex storage")
+        raise ValueError("legacy cleanup must remain outside projects and agent-client storage")
     record = _read(base / LEGACY_REGISTRY / "projects" / (_key(project) + ".json"))
     if record.get("project_root") != str(project):
         raise ValueError("legacy artifact ledger does not own the exact project")
@@ -515,8 +515,8 @@ def plan_run(project_root, task_id, run_root, plan, *, artifact_root=None):
             raise ValueError("planned outputs require an absolute file path")
         destination = artifacts._absolute_path(output["path"], "final output")
         artifacts._check_ancestors(destination.parent)
-        if artifacts._within(destination, base) or artifacts._in_codex_storage(destination):
-            raise ValueError("final outputs must have an owner outside task Cache and Codex storage")
+        if artifacts._within(destination, base) or artifacts._in_client_storage(destination):
+            raise ValueError("final outputs must have an owner outside task Cache and agent-client storage")
         if output.get("sha256") is not None and re.fullmatch(r"[0-9a-f]{64}", str(output["sha256"])) is None:
             raise ValueError("final output hash must be SHA-256 or null until handoff")
     for item in retained:
@@ -1823,7 +1823,7 @@ def discover(search_roots, *, project_root, artifact_root=None, apply=False, lim
                         if apply:
                             register_project(owner, artifact_root=base, cache_roots=[current])
                     continue
-                pending.extend(child for child in current.iterdir() if child.name not in {".git", "node_modules", REGISTRY, PREVIOUS_REGISTRY, ".codex", ".agents"} and child.is_dir() and not child.is_symlink())
+                pending.extend(child for child in current.iterdir() if child.name not in {".git", "node_modules", REGISTRY, PREVIOUS_REGISTRY, *artifacts.CLIENT_STORAGE_NAMES} and child.is_dir() and not child.is_symlink())
             except (OSError, ValueError) as error:
                 errors.append({"path": str(current), "reason": str(error)})
     return {"cache_roots": found, "unclassified_cache_roots": unclassified, "violations": violations, "remote_review": remote_review, "errors": errors, "visited": count, "limit_reached": count >= limit}

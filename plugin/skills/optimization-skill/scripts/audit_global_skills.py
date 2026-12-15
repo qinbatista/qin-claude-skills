@@ -19,6 +19,16 @@ FORBIDDEN_SKILL_NAME_PATTERNS = (
     "qin-codex-skills-github-sync",
     "qin-git-push-safety",
 )
+# Claude Code SKILL.md frontmatter; name and description are required by this pack.
+REQUIRED_FRONTMATTER_KEYS = {"name", "description"}
+CLAUDE_FRONTMATTER_KEYS = REQUIRED_FRONTMATTER_KEYS | {
+    "when_to_use", "argument-hint", "arguments", "disable-model-invocation", "user-invocable", "allowed-tools",
+    "model", "effort", "context", "agent", "hooks", "paths", "shell", "license", "compatibility", "metadata", "version",
+}
+# The Skill listing shows description plus when_to_use and truncates the pair at this length.
+LISTING_CHARACTER_CAP = 1536
+LONG_LISTING_CHARACTERS = 850
+SKILL_DIRECTORY_TOKENS = ("${CLAUDE_SKILL_DIR}", "${CLAUDE_PLUGIN_ROOT}")
 LONG_REFERENCE_LINE_LIMIT = 100
 SKILL_BODY_LINE_WARNING = 220
 SKILL_BODY_LINE_LIMIT = 500
@@ -40,12 +50,20 @@ def split_frontmatter(text):
         if not line.strip():
             line_index += 1
             continue
-        if ":" not in line:
+        if ":" not in line or line[:1].isspace() or line.startswith("- "):
             errors.append(f"invalid frontmatter line: {line}")
             line_index += 1
             continue
         key, value = line.split(":", 1)
         value = value.strip()
+        if not value:
+            line_index += 1
+            nested_lines = []
+            while line_index < len(frontmatter_lines) and (not frontmatter_lines[line_index].strip() or frontmatter_lines[line_index][:1].isspace() or frontmatter_lines[line_index].startswith("- ")):
+                nested_lines.append(frontmatter_lines[line_index].strip())
+                line_index += 1
+            metadata[key.strip()] = "\n".join(line for line in nested_lines if line)
+            continue
         if value[:1] in {"|", ">"} and all(character in "+-0123456789" for character in value[1:]):
             line_index += 1
             block_lines = []
@@ -83,15 +101,19 @@ def local_links(text):
 
 
 def command_paths(text):
-    return re.findall(r"(?<![\w./-])(?:(?:~/(?!/)|/(?!/)(?:Users|home)/)|(?:\./|\.\./|scripts/|references/)|(?:[A-Za-z0-9][\w.-]*-skill/(?:scripts|references|assets)/))[^\s\"'`]+", text)
+    return re.findall(r"(?<![\w./-])(?:\$\{CLAUDE_(?:SKILL_DIR|PLUGIN_ROOT)\}/|(?:~/(?!/)|/(?!/)(?:Users|home)/)|(?:\./|\.\./|scripts/|references/)|(?:[A-Za-z0-9][\w.-]*-skill/(?:scripts|references|assets)/))[^\s\"'`]+", text)
 
 
 def resolve_reference(raw_path, skill_dir, skills_root):
     clean_path = raw_path.split("#", 1)[0].strip()
     if not clean_path or clean_path.startswith("//") or re.match(r"^[a-z]+://", clean_path):
         return None
-    if clean_path.rstrip("/") in {"~/.agents/skills", "~/.codex"}:
+    if clean_path.rstrip("/") in {"~/.claude/skills", "~/.claude"}:
         return None
+    if clean_path.startswith(SKILL_DIRECTORY_TOKENS[0] + "/"):
+        return (skill_dir / clean_path[len(SKILL_DIRECTORY_TOKENS[0]) + 1:]).resolve()
+    if clean_path.startswith(SKILL_DIRECTORY_TOKENS[1] + "/"):
+        return (skill_dir.parent.parent / clean_path[len(SKILL_DIRECTORY_TOKENS[1]) + 1:]).resolve()
     path = Path(clean_path).expanduser()
     if path.is_absolute():
         return path
@@ -124,14 +146,20 @@ def audit_skill(skill_dir, skills_root=None):
     text = skill_file.read_text(encoding="utf-8")
     metadata, body, frontmatter_errors = split_frontmatter(text)
     result["errors"].extend(frontmatter_errors)
-    if set(metadata) != {"name", "description"}:
-        result["errors"].append(f"frontmatter keys must be exactly name and description, got {sorted(metadata)}")
+    if not REQUIRED_FRONTMATTER_KEYS.issubset(metadata):
+        result["errors"].append(f"frontmatter requires name and description, got {sorted(metadata)}")
+    unknown_keys = sorted(set(metadata) - CLAUDE_FRONTMATTER_KEYS)
+    if unknown_keys:
+        result["warnings"].append(f"frontmatter keys not recognized by Claude Code: {unknown_keys}")
     if metadata.get("name") != skill_dir.name:
         result["errors"].append(f"frontmatter name {metadata.get('name')!r} does not match folder {skill_dir.name!r}")
     description = metadata.get("description", "")
     if not description:
         result["errors"].append("description is empty")
-    if len(description) > 850:
+    listing = " ".join(value for value in (description, metadata.get("when_to_use", "")) if value)
+    if len(listing) > LISTING_CHARACTER_CAP:
+        result["warnings"].append(f"description and when_to_use exceed {LISTING_CHARACTER_CAP} characters; the Skill listing truncates them")
+    elif len(listing) > LONG_LISTING_CHARACTERS:
         result["warnings"].append("description is long; trigger metadata may waste context")
     if any(pattern in text for pattern in FORBIDDEN_SKILL_NAME_PATTERNS):
         result["errors"].append("old qin-* skill name reference found")
@@ -177,7 +205,7 @@ def collect_skill_dirs(skills_root):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Audit user global Codex skills against the official skill-creator structure rules.")
+    parser = argparse.ArgumentParser(description="Audit installed Claude Code Skills (for example ~/.claude/skills) against the Skill structure rules.")
     parser.add_argument("skills_root", type=Path)
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()

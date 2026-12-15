@@ -24,8 +24,8 @@ SPEC = importlib.util.spec_from_file_location("task_resource_ledger", SCRIPT_PAT
 LEDGER = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(LEDGER)
 HASH = hashlib.sha256(b"verified-readback").hexdigest()
-sys.path.insert(0, str(SCRIPT_PATH.parents[2] / "management-skill" / "tests"))
-from test_project_cache_artifact_policy import ProjectCacheTestCase
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from project_cache_fixture import ProjectCacheTestCase
 
 
 class TaskResourceLedgerTests(ProjectCacheTestCase):
@@ -85,16 +85,16 @@ class TaskResourceLedgerTests(ProjectCacheTestCase):
         with self.assertRaisesRegex(ValueError, "run_id disagrees"):
             LEDGER.validate_ledger(changed)
 
-    def test_external_resolver_rejects_projects_codex_tokens_and_link_escapes(self):
-        codex = self.fixture_root / "codex-owner"
-        for invalid in ("relative", "%SystemDrive%/cache", "$env:TEMP/cache", "~/cache", self.project_root / "scratch", codex / "scratch"):
+    def test_external_resolver_rejects_projects_client_home_tokens_and_link_escapes(self):
+        claude_home = self.fixture_root / "claude-owner"
+        for invalid in ("relative", "%SystemDrive%/cache", "$env:TEMP/cache", "~/cache", self.project_root / "scratch", claude_home / "scratch"):
             with self.subTest(path=invalid), self.assertRaises(ValueError):
-                ARTIFACTS.resolve_task_artifact_root(self.project_root, "invalid", artifact_root=invalid, environ={"CODEX_HOME": str(codex)})
+                ARTIFACTS.resolve_task_artifact_root(self.project_root, "invalid", artifact_root=invalid, environ={"CLAUDE_CONFIG_DIR": str(claude_home)})
         other_project = self.fixture_root / "other-git"
         (other_project / ".git").mkdir(parents=True)
         with self.assertRaisesRegex(ValueError, "owning project's Cache"):
             ARTIFACTS.resolve_task_artifact_root(self.project_root, "invalid", artifact_root=other_project / "scratch")
-        packaged = self.fixture_root / "Packages" / "OpenAI.Codex_test" / "LocalCache" / "scratch"
+        packaged = self.fixture_root / "Packages" / "Claude_test" / "LocalCache" / "scratch"
         with self.assertRaisesRegex(ValueError, "owning project's Cache"):
             ARTIFACTS.resolve_task_artifact_root(self.project_root, "invalid", artifact_root=packaged)
         linked = self.fixture_root / "linked"
@@ -677,7 +677,7 @@ class TaskResourceLedgerTests(ProjectCacheTestCase):
         self.assertFalse(ledger_path.parent.exists())
         self.assertEqual(final_output.read_text(encoding="utf-8"), "delivered CLI bytes")
 
-    def test_implementation_has_no_resource_or_codex_control_primitives(self):
+    def test_implementation_has_no_resource_or_session_control_primitives(self):
         source = SCRIPT_PATH.read_text(encoding="utf-8")
         tree = ast.parse(source)
         imported = {

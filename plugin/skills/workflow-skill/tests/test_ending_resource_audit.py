@@ -15,8 +15,8 @@ import ending_resource_audit as AUDIT
 import task_resource_ledger as LEDGER
 sys.path.insert(0, str(SCRIPTS.parents[1] / "code-skill" / "scripts"))
 from hidden_process import hidden_process_options
-sys.path.insert(0, str(SCRIPTS.parents[1] / "management-skill" / "tests"))
-from test_project_cache_artifact_policy import ProjectCacheTestCase
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from project_cache_fixture import ProjectCacheTestCase
 
 
 class EndingResourceAuditTests(ProjectCacheTestCase):

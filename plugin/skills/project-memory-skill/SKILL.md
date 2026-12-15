@@ -1,59 +1,70 @@
 ---
 name: project-memory-skill
-description: "Recall or record project decisions in Obsidian by project, module, file or symbol. Use for durable knowledge and inline project closeout."
+description: >-
+  Recall or record durable project knowledge in the shared Obsidian vault (qin-llm-wiki) —
+  architecture, decisions, problems and solutions, verified outcomes and next steps — scoped by
+  project, module, file or symbol, shared safely with Codex. 项目知识、长期记忆、历史决策、问题记录、跨会话恢复。
+when_to_use: >-
+  "What did we decide last time", "analyze the previous project's technical decisions", resuming work
+  across sessions, recalling how a module works, or recording a verified outcome, failure or decision
+  at the end of project work.
 ---
 
 # Project Memory
 
-Before writing support or probes, apply the [project Cache artifact policy](../workflow-skill/references/project-cache-artifact-policy.md). Keep scratch in the owning project Cache from its first write and durable memory in Obsidian.
+Durable project knowledge lives in one Obsidian vault shared by Claude Code and Codex. This Skill is the Claude edition of the reader and writer; it never uses Codex files. Scripts: `${CLAUDE_SKILL_DIR}/scripts/` (`python3 -B`). Keep probes and staged outcomes in the project Cache, never in the vault or the repository.
 
-Record durable project architecture, ownership, contracts, decisions, preferences, problems, user corrections and attempted solutions in one store. At completion, failure or pause, capture the verified state and date, actual results and evidence, open issues and next steps. Use existing reason, result, decisions, verification and risks fields. Keep claims at the scope verified. Follow [project knowledge](references/project-knowledge.md) for recall, entries and consolidation.
+## What goes where
 
-Write and review all new or revised durable prose in English, including entries, synthesis and event summaries. Preserve exact evidence and event history.
+| Knowledge | Owner |
+| --- | --- |
+| Project architecture, ownership, contracts, decisions, problems, failed attempts, verified outcomes, next steps | Shared vault: `Projects/<owner>/Memory.json` (current) + `AI Memory/events.jsonl` (history), via the writers below |
+| Preferences the user states as general (any client, any project) | Shared vault `Preferences/`, client-neutral wording |
+| How Claude Code itself should behave (tools, settings, Claude-only feedback) | Claude's own auto-memory or this Skill pack — **never the vault** |
+| Codex-only operating rules | Codex's own files — never written by Claude |
+| Stable project rules (how the project works) | Project CLAUDE.md / AGENTS.md / AI index, not memory |
+
+Write durable prose in English, concise, with project-relative paths. Exclude raw prompts, transcripts, reasoning, credentials, absolute host paths and other projects' content (the writer rejects common secret and home-path patterns).
+
+## Find the vault
+
+```text
+python3 -B "${CLAUDE_SKILL_DIR}/scripts/obsidian_vault_setup.py" --project-root ROOT --existing-only
+```
+
+Resolution order: `--vault`, `CLAUDE_OBSIDIAN_VAULT`, the vault open in Obsidian, then `~/Documents/Obsidian/LLM Memory`. With `--existing-only` a missing vault returns `pending` and nothing is created. Create a first vault only when the user asks (`qin-llm-wiki init --vault PATH`); on a replacement computer restore the whole existing vault instead. If the vault is unavailable, skip recall and leave writes pending — no local fallback store.
 
 ## Recall before work
 
-Resolve the actual project first. Run `scripts/obsidian_vault_setup.py --project-root PROJECT_ROOT` to find the configured vault or generate the first private vault from [qin-llm-wiki](https://github.com/qinbatista/qin-llm-wiki) outside Codex and the project. Use `--vault PATH` for a chosen location or `--source PATH` for an offline generator. Report the verified vault path and remind the user to back up the whole vault containing Codex and project memory regularly.
+```text
+python3 -B "${CLAUDE_SKILL_DIR}/scripts/project_knowledge.py" recall --project-root ROOT --vault VAULT --module M [--file F --symbol S] [--query TEXT]
+python3 -B "${CLAUDE_SKILL_DIR}/scripts/project_knowledge.py" scopes --project-root ROOT --vault VAULT --query TERMS   # unknown module
+python3 -B "${CLAUDE_SKILL_DIR}/scripts/project_knowledge.py" logic  --project-root ROOT --vault VAULT --module M        # shared principles and cases
+```
 
-When external creation is prohibited, add `--existing-only` even if `--vault` is specified. A missing vault then returns `pending` with `vault_creation_disabled` before parent creation, cloning or generation. On setup failure, report the reason, skip recall and leave writes pending. Use only the configured vault for storage.
+- Use the selectors of what you are about to touch. Method recall needs a module, exactly one file and one or more symbols. Unfiltered calls skip; `--include-project-context` alone returns project facts and navigation only.
+- Recall excludes stale and retired facts; methods without source hashes come back as unverified pointers. A note that conflicts with current source describes an older revision: verify active behavior before reuse. Current user intent and source take precedence.
+- Follow project → task memory → underlying logic ([logic contract](references/project-knowledge.md#project-task-and-underlying-logic)); treat cross-project cases as references.
+- **History and past decisions** ("what did we decide", "why was X chosen"): search dated history in the vault, e.g. `python3 -B "VAULT/AI Memory/ai_memory.py" search --project OWNER --query TERMS --compact` (use `--file PATH` for one file, `--event-id ID` without `--compact` for full evidence). Present decisions with their date, reason, evidence status and whether they are still current.
+- Projects without `Memory.json` use the vault's generic `AI Memory/ai_memory.py recall`.
+- qin-llm-wiki is the one memory infrastructure shared by every AI client; this Skill only calls its generator and the vault's own `AI Memory/ai_memory.py`. A vault contract change belongs upstream in qin-llm-wiki and is adopted here in the same update ([Claude Skills upgrade](../management-skill/references/claude-skills-upgrade.md)).
+- A user-level vault hook may already have reported this project's memory status at session start; reuse that result instead of repeating the same lookup. Such hooks belong to the user's configuration: never edit or duplicate them.
+- Moved checkout or second machine: [`register-alias`](references/project-knowledge.md#registered-root-aliases) with the exact owner, project key and index SHA.
 
-On a replacement computer, restore or sync the whole existing vault and verify `AI Memory` and `Projects`. Keep an unavailable or syncing registered vault pending until it is accessible. The generator is for first-vault setup only.
+## Inline closeout
 
-Run `scripts/project_knowledge.py recall --project-root ROOT --vault VAULT` with a relevant module, project-relative file or meaningful query. For method recall, give a module, exactly one file and one or more exact symbols. Filter types combine with AND. Unfiltered calls skip. Explicit `--include-project-context` without selectors returns only project facts and navigation. Start with current entries and relevant relationships, expanding to architecture only for ownership or dependencies. Select shared preferences from their explicit owner.
+Before the final response of project work (including questions and investigations), finish memory in this session:
 
-Use `Projects/<owner>/Memory.json` for current knowledge and `Knowledge.md` for its readable view. Keep failures and superseded solutions in the existing `AI Memory/events.jsonl` history. Give repeated issues a stable ID and one revision per distinct outcome. Record issue resolution explicitly, apart from check status. Add only established facts to the existing store. Treat legacy Codex-local memory as read-only migration input. Skip recall for a missing index, project or matching entry, or an owner conflict.
+1. Stage an outcome JSON in the task Cache with module, summary, reason, result, files, actual verification status and evidence, decisions, risks, and `source_hashes` captured at verification time (`ending_memory.snapshot_sources`). Use `memories` entries for precise method or module contracts. Failures and pauses are recorded too: the blocker, partial result and next step.
+2. Write it: `python3 -B "${CLAUDE_SKILL_DIR}/scripts/ending_memory.py" --outcome OUTCOME.json --project-root ROOT --vault VAULT`. With no eligible facts pass `{"durable": false}` so due synthesis is still checked.
+3. Read back the same-project event and current entry. Report the exact reason for anything pending.
+4. Refresh due project synthesis in the same closeout ([consolidation](references/project-knowledge.md#consolidation-in-ending)).
 
-For an unknown module, locate identifiers with `project_knowledge.py scopes --project-root ROOT --vault VAULT --query TASK_TERMS` or `--file FILE`. Use the normal recall freshness check for the selected scope before relying on its facts.
+## Concurrency and safety
 
-Follow project → task memory → underlying logic under [the logic contract](references/project-knowledge.md#project-task-and-underlying-logic). After recall, run `project_knowledge.py logic` with the same selectors to follow declared `applies-logic` links to `logic.*` principles and case pointers. Stale or unverified scopes expose only reviewed logic pointers. Retired scopes supply no routes. Without a task link, choose a principle from the request or source with `--principle-owner OWNER --principle logic.KEY`. Read only selected references and compare applicability, differences, dates and evidence limits. Treat cross-project cases as references.
+- Codex and Claude may write at the same time. Writers serialize through the vault's lock files (`AI Memory/.lock` and the project lock) and reject stale preimages via `expected_index_sha256`; on `pending` re-read and retry instead of forcing.
+- Never edit `events.jsonl`, `Memory.json` or generated `Knowledge.md` blocks by hand; use the writers or the vault's guarded repair commands. Record each fact once: update the existing entry instead of adding a duplicate.
+- The vault is private: never copy its contents into a repository, test fixture, issue or public document. Tests use a throwaway vault generated with `qin-llm-wiki init`.
+- Remind the user to back up the whole vault when you create or move it.
 
-Current user intent and source take precedence. Recall excludes stale and retired facts and returns methods without source hashes only as unverified pointers. When a note conflicts with current source, identify the revision or configuration it described. Verify the active behavior before reusing the claim and keep the older observation in its original historical scope. A current entry or matching hash establishes source context only. Registered aliases may link roots for the same project. Unregistered clones remain separate.
-
-Keep Codex automatic memory injection and generation disabled when Obsidian owns memory. Ordinary recall uses scoped current records only. Select historical evidence explicitly, apart from current authority. For requested legacy cleanup, verify handoff, update references and remove obsolete imports, duplicate owners, retired routing or coverage files and unused writers. Keep the existing event store as the sole archive and avoid compatibility copies.
-
-Existing chats can retain injected instructions after settings change. Check settings, retained context and subsequent reads in the owning app. API acknowledgements, compaction and history-copying forks can leave stale context in place. If supported repair is unavailable, report the limit and prepare a minimal exact-project handoff while preserving the original record. Creating a clean chat requires explicit authorization. Never edit Codex session or database files.
-
-For a verified move or second-machine checkout, use [`project_knowledge.py register-alias`](references/project-knowledge.md#registered-root-aliases) with the exact registered root, expected owner, stored project key and current index SHA. Keep ordinary recall scoped to the registered identity.
-
-## Inline guidance, memory and resource closure
-
-Finish current-project guidance, memory and resources quietly in the originating chat. Handle routine authorized housekeeping directly. Leave any action needing authorization, elevation or an unavailable API pending and report the reason. Keep closeout in this chat without creating Ending tasks, automations or workers. Codex chats, sessions and databases remain user-managed, including when verifying a repair.
-
-Before delivery and at closeout, run Management's current-project inspection with changed paths. For every project change, update and read back relevant index routes, docs or metadata even when memory has no new facts. Reconcile root guidance as needed and refresh the bounded Cache inventory after cleanup. Honor first-bootstrap consent, unrelated edits, read-only limits and reference-only scope. Report specific pending work.
-
-Before the final response, use `scripts/ending_memory.py` with the verified vault. For eligible facts, record module, summary, reason, result, files, actual verification and `source_hashes` from `ending_memory.snapshot_sources` at verification time. Stage the outcome only in the task Cache. Check returned status and read back the same-project event and current memory. With no eligible facts, use `{"durable": false}` to check synthesis and record a no-op as a skip. If the existing vault is unavailable, keep the write pending.
-
-Consolidate touched scopes while preserving history and unrelated knowledge. Check due and [AI-index triggered synthesis](references/project-knowledge.md#ai-index-triggered-synthesis). Report the exact reason for pending writes, readbacks or synthesis. Continue independent cleanup.
-
-Run [Workflow's leftover check](../workflow-skill/references/ending-resource-audit.md#check-and-reclaim-task-leftovers) at closeout. Apply [the cleanup plan](../workflow-skill/references/project-cache-artifact-policy.md#plan-before-producing-files) after each verified and reported result. Hand off deliverables to their owners and release disposables. Retain exact necessary active/recovery inputs or explicit user holds with consumers and end conditions.
-
-### Ending conversation cleanup
-
-Use `ending_conversation.py` or native conversation deletion/archive tools only for the exact operation the user explicitly requests. Leave session files and databases untouched.
-
-## Isolation and privacy
-
-- Use exact project identity for recall and writes. Store project decisions with that project and only explicitly general preferences with the shared owner.
-- Save concise facts and project-relative files. Exclude raw prompts, transcripts, reasoning, credentials, absolute host paths and other projects' content.
-- Use the memory writer for events and read back actual saves from Obsidian. Keep probes in isolated task Cache with test data.
-- Keep durable memory, dated outcomes, pending queues, coverage and memory pointers out of Codex storage, project Cache and project guidance. The bounded ignored `cache/current.json` inventory holds only current operational Cache state.
+Detailed rules: [project knowledge](references/project-knowledge.md) (storage and identity, precise recall, [reporting memory used](references/project-knowledge.md#report-memory-used), AI-index triggered synthesis).

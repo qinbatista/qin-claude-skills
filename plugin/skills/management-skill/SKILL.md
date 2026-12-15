@@ -1,75 +1,67 @@
 ---
 name: management-skill
-description: "Create, update, install or publish Skills, repair Skill paths, and maintain project AI indexes and root guidance."
+description: >-
+  Create, maintain, install, update, release or repair Claude Code Skills and plugins (including the
+  Qin packs), upgrade them for new Claude Code versions, and maintain a project's AI index and root
+  guidance (CLAUDE.md/AGENTS.md). Skills 创建、维护、安装、升级、发布，项目 AI 索引管理。
+when_to_use: >-
+  "Create a Skill", "update / upgrade Claude Skills", "install / uninstall the skill pack", "check
+  skill installation", duplicate or broken Skills, release a pack version, or create / update a
+  project AI index.
 ---
 
-# Skill Management
+# Management
 
-Before writing, apply the [project Cache artifact policy](../workflow-skill/references/project-cache-artifact-policy.md). Keep scratch in the owning Cache from its first write, and source, installations and recovery backups with their owners. Check exact paths and the Git index before committing.
+Keep scratch in the project Cache; keep source, installations and recovery backups with their owners; check exact paths and the Git index before committing. Scripts: `${CLAUDE_SKILL_DIR}/scripts/` (`python3 -B`).
 
-Briefly explain the intended steps. Resolve the vault through Project Memory and use only relevant, exact-project records when available.
+## Project AI index
 
-## Maintain
+The project AI index is a project-local Skill at `skills/ai-index/` (legacy `.agents/skills/ai-index/`), shared with Codex users of the same project. Claude Code reaches it through the project's CLAUDE.md or AGENTS.md pointer. Follow [the AI-index rules](references/project-ai-index.md):
 
-For a Skill review, compare one request that should select it with a similar request owned elsewhere. Put the distinction in the description. Follow the selected route to its actual input, action and success check. Fix the source first and verify generated copies through their publisher.
+- Applies to the **current** project only; pass `--project-scope reference` for consulted projects (no prompts, reads or writes).
+- `project_ai_index.py inspect --project-root ROOT --phase start` at start/resume; `route --module M [--target T]` for [code navigation](references/project-ai-index.md#code-navigation); `inspect --phase end --changed-path P` at finish.
+- No index yet: ask once for consent before reading bootstrap rules and creating the first index (`inspect --allow-bootstrap` after approval). With consent, also add one pointer line to the project CLAUDE.md (create it if absent) so future Claude sessions load the index route automatically.
+- Existing index: repair or extend within editable scope without asking again. Every project change updates and reads back the relevant routes, docs or metadata before delivery.
+- Changes go through a reviewed plan: `project_ai_index.py apply --project-root ROOT --plan PLAN.json --work-dir CACHE_RUN`. When a check reports `compression.status: due`, run [AI Index Compression](references/project-ai-index.md#ai-index-compression).
+- Cache inventory: after cleanup, `project_ai_index.py cache --project-root ROOT --apply` refreshes the bounded ignored `cache/current.json`.
 
-### Automatic project AI index
+## Authoring rules
 
-At start/resume and finish, use [the project AI-index function](references/project-ai-index.md) for the current project. Update its index for every project change. Only an explicit change of main project selects a new project. Reference lookups skip prompts and maintenance. Pass `--project-scope reference` if invoking the helper there. Ask for consent before reading rules for and creating a first index. Repair or expand any existing index within editable scope without another creation question.
+- Write every new or revised passage of project documentation, Skills, CLAUDE.md/AGENTS.md, AI-index prose and durable memory in **English**, whatever the conversation language. Preserve exact identifiers, paths, commands and quotations.
+- Keep only concise judgment calls, essential routing and acceptance criteria in prose. Delete claims that restate code, schemas or types. Move mechanically enforceable rules into types, linters, validators, CI or tests first, verify the check catches violations, then delete the prose.
+- Reuse existing capabilities, merge duplicates, retire obsolete instructions, put conditional detail in linked references. Use [blinded ablation](../optimization-skill/references/agent-text-ablation.md) for empirical pruning. Check that shortening preserves routing, behavior, evidence, permissions and failure handling.
+- Deterministic transformations, validation and repeated operations belong in scripts; describe invocation, inputs, outputs and failures in the Skill.
+- One owner per rule: Code owns state and side effects, Verify owns evidence, Workflow owns coordination, Git and resources, Project Memory owns durable knowledge. Link to the owner instead of copying. Promote a rule to a global Skill only with evidence from distinct consumers or an explicit global preference; product-specific facts stay in their project.
 
-Use the project-local `skills/ai-index` owner by default. Migrate `.agents/skills/ai-index` safely within authorized scope unless the user selects another location. Keep it out of global installs and plugins. Use `scripts/project_ai_index.py` to validate routes and apply reviewed, source-bound changes.
+## Create or revise a Skill
 
-When inspection or apply reports `compression.status: due`, run [AI Index Compression](references/project-ai-index.md#ai-index-compression) inline. Review flagged guidance and matching Obsidian scopes before edits and recheck before delivery.
+1. Choose the owner: a project Skill (`.claude/skills/<name>/` in the repository), a personal Skill (`~/.claude/skills/<name>/`), or a pack Skill (`plugin/skills/<name>/` in a pack repository).
+2. Frontmatter: `name`, a `description` that leads with the key use case and names a neighbouring request it does *not* cover, optional `when_to_use`; add `disable-model-invocation: true` for Skills that must run only on request. Body under ~150 lines; detail in `references/`; executables in `scripts/` referenced via `${CLAUDE_SKILL_DIR}`.
+3. Review routing by comparing one request that should select the Skill with a similar request owned elsewhere. Follow the selected route to its actual input, action and success check.
+4. Validate: `claude plugin validate <plugin-or-skills-dir>`; measure cost with `claude plugin details <plugin>`; run the pack's tests.
 
-For every local code edit, including tests, use [code navigation](references/project-ai-index.md#code-navigation) by module, exact file and reviewed method or key line, with scoped memory and necessary relationships. Keep stable targets current and selected excerpts bounded. Store history in Project Memory. Follow Code for method boundaries and extraction.
+## Install, update, uninstall the Qin packs
 
-For the current editable project, read `cache/README.md` and optional `owners.json` at startup and finish. After native cleanup, run `project_ai_index.py cache --project-root ROOT --apply` to replace the bounded, ignored `cache/current.json` inventory with current entries only. `inspect` and `check` report stale state without writing. Reference and explicit read-only work skip writes.
+Each pack is an independent Git repository with its own installer; installation never touches Codex directories or global settings.
 
-### Authoring rules
+| Pack | Source | Installed as |
+| --- | --- | --- |
+| General | `~/Documents/ClaudeSkills/qin-claude-skills` | `~/.claude/skills/qin-claude-skills/` → plugin `qin-claude-skills@skills-dir` |
+| Unity | `~/Documents/ClaudeSkills/qin-claude-unity-skill` | `~/.claude/skills/qin-claude-unity-skill/` → plugin `qin-claude-unity-skill@skills-dir` |
 
-Write every new or revised passage in English, including project documentation, Skills, `AGENTS.md`, AI-index prose and metadata, and [durable memory](../project-memory-skill/SKILL.md). This applies in any team, source, template or conversation language. Review before saving or delivering. Preserve exact identifiers, paths, commands and quotations where fidelity requires them.
+```text
+python3 -B <source>/tools/install.py      # install or update from that checkout (backs up the previous install)
+python3 -B <source>/tools/uninstall.py    # remove (backup kept; --purge-backups to delete them)
+python3 -B <source>/tools/verify.py       # tests, link checks, plugin validation, installed-copy drift
+python3 -B "${CLAUDE_SKILL_DIR}/scripts/skill_pack_status.py"   # installed versions, sources, drift, duplicates
+```
 
-Keep only concise irreducible judgment calls, essential routing, and acceptance in prose. Delete claims that restate code, schemas, or types. Move mechanically enforceable rules into types, linters, validators, CI checks, or tests first, verify the check catches violations, and then delete the superseded prose; replacing prose with a verified executable check preserves required behavior. Reuse existing capabilities, merge duplicates, retire obsolete instructions, and put conditional detail in linked references. For empirical context-window pruning of remaining instructions or Skills, use [Optimization's blinded ablation workflow](../optimization-skill/references/agent-text-ablation.md). Check that shortening preserves routing, required behavior, evidence, permissions and failure handling.
+Changes take effect in new sessions (or `/reload-plugins`). Receipts and backups live in `~/.claude/qin-skill-packs/`. Inspect `~/.claude/skills` problems (duplicate names, broken links, shadowed plugins) with `skill_root_doctor.py` (read-only unless `--apply`).
 
-Use existing local tools for deterministic transformations, validation, file handling and repeated operations. Describe invocation, inputs, outputs and failures in the Skill. Keep mechanics with their code owner and add helpers only for demonstrated reuse. Pass run inputs, adapters and changing state as data from the [project Cache task directory](../workflow-skill/references/project-cache-artifact-policy.md). Store durable knowledge in project memory and keep source, configuration and deliverables with their owners.
+## Upgrade for a new Claude Code version
 
-Revise global or domain Skills for explicitly requested durable changes or authorized reusable defect repairs. Keep corrections narrow and remove superseded rules. Maintain the current project's index after each project change and root guidance as needed. Installation and publication follow their own authorization.
+When asked to "update Claude Skills", follow [the upgrade procedure](references/claude-skills-upgrade.md): check the installed Claude Code version, read the current official docs and changelog, compare capabilities with each pack's `docs/COMPATIBILITY.md`, adapt Skills, retire obsolete mechanisms, keep still-valid engineering rules, update tests and docs, run regression, then bump the version and CHANGELOG. Never pull from the Codex packs unless the user explicitly asks for a Codex comparison; then do a selective diff-and-port.
 
-Preserve unrelated edits, installed Skills and private history. Verify changed behavior and fix failures in the active task. Ending handles memory and [Workflow's resource audit](../workflow-skill/references/ending-resource-audit.md). Complete publication checks and code repair in the active task.
+## Release
 
-### Promote rules without multiplying owners
-
-For a cross-project audit, group checkouts by verified repository and revision. Review local differences separately. Promote a rule only with evidence from distinct consumers or an explicit global preference. Keep product identifiers, configuration values, provider settings, incidents and acceptance records with their project owners.
-
-Extend an existing Skill or focused reference first. Code owns state, lifecycle and side effects. Verify owns acceptance evidence. Workflow owns coordination, Git, browser surfaces and resources. Project Memory owns durable knowledge. Link to the owner and add only local constraints. Remove copied procedures when consolidating. Keep one source definition across installations and add project adapters only for real domain contracts.
-
-Check helpers, installers, validators and tests for superseded behavior. Update cases by purpose, preserve distinct compatibility coverage and verify the actual operation before claiming the fix prevents recurrence.
-
-## Install
-
-For a supported pack, use [install_skill_pack.py](scripts/install_skill_pack.py) with `install`, `update` or `uninstall` and the pack name. It reads the selected package from the repository's `master` archive, installs each Skill directly inside its group, and updates the whole group. Resolve helpers relative to the loaded Skill or its siblings.
-
-Use `~/.agents/skills` for standalone user Skills. Resolve `CODEX_HOME` (default `~/.codex`) for configuration, global `AGENTS.md`, plugins and system resources. Preserve `.system`, plugin resources and unique content. Verify the destination before retiring an authorized legacy copy.
-
-Apply the [directory repair workflow](references/skill-directory-repair.md) to encountered old roots, duplicates and stale paths within scope. Correct source and installation together using the repair helper. Keep project Skills in their single declared owner, visible `skills/` or existing `.agents/skills`. Report conflicts and permission failures. Limit discovery to affected owners.
-
-For explicitly requested legacy loose-Skill installation, run `scripts/sync_global_skills.py deploy --source-dir ROOT --skills-dir TARGET` from the source checkout. It locks the target, backs up, replaces exact managed targets and restores on failure, preserving user AGENTS and unrelated Skills. It reports vault status via `--existing-only` and treats existing `task-analyze-skill/local/` as recovery inputs. The release gate applies to publication. Report source, installation and publication outcomes separately.
-
-Use Workflow's `task_artifact_scope` for installer, candidate and regression runs, closing owned files and registration on success or failure. Preserve borrowed runs and bind release subprocesses to the candidate project's Cache. Isolate live probe profiles and output in their own registered owner. Report the exact cleanup failure path and reason alongside the original error or timeout.
-
-Skills load on demand. Change always-loaded global guidance only on explicit request through `install-global-agents`, which keeps a persistent backup and restore command.
-
-- For the mandatory AI-index startup entry, use `install-global-agents --source-dir ROOT --startup-only` to replace only the marked startup block. Verify in a fresh Codex session because existing sessions may retain prior instructions.
-- For Ending/closeout repair, use `install-global-agents --source-dir ROOT --closeout-only` to replace the marked block or one recognized legacy Ending paragraph. Preserve unrelated guidance and memory routing. Stop on ambiguous markers or conflicting copies. Follow Project Memory's inline closure and keep chat lifecycle user-managed.
-
-Ordinary official-root deployments report stale, missing or shadowed activation without changing user guidance. Report startup and closeout activation separately.
-
-On Windows, inherit destination Skill root permissions before restoring private local state. On permission failure, stop and restore previous targets. Preserve private state, unrelated Skills and destination access policy.
-
-## Publish
-
-Publish only when authorized. The `push` command validates the exact candidate and isolated installation before maintained-source writes, staging, commit or push. Use the current capability catalog and real check results. Retire obsolete tests when the user changes the behavior they cover.
-
-Select exact task files with repeated `--include-path`, including generated READMEs when templates change. Select known task commits, including recovery commits, with repeated `--include-commit` full hashes. Use the configured upstream and read back its exact remote ref. Fast-forward upstream-only changes and rebase only unpublished local commits with `--no-rebase-merges`. Preserve unselected work and index entries. Report missing upstream or unresolved integration with the local commit and recovery state.
-
-Keep source portable and free of private history, machine paths and secrets. After readback, release disposable support under the [resource lifecycle](../workflow-skill/references/task-resource-lifecycle.md). Hand off final deliverables and minimum recovery state first, and preserve review/reuse resources until references are rebound. Keep clean-clone tests in each Skill's non-runtime `tests/`, retire duplicates and obsolete cases, and follow the [test placement policy](../workflow-skill/references/project-cache-artifact-policy.md) for other harnesses.
+Publish only when authorized. Before tagging: `tools/verify.py` passes, `plugin.json` version and the top CHANGELOG entry agree, docs match behavior. `claude plugin tag <plugin-dir>` creates a `{name}--v{version}` tag. Keep source free of private history, machine paths, vault contents and secrets. Remote repositories and pushes require the user's explicit request.

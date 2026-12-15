@@ -189,7 +189,7 @@ Validation: The final report or response can point to screenshots, mockups, mani
 ### UI-018 New Reusable UI Rule Not Captured
 
 Terms: new UI rule, repeated problem, reusable lesson, don't happen again, add rule, user preference.
-Problem: The user gives a cross-project UI correction, but the lesson remains only in the chat and the same issue can recur.
+Problem: The user gives a cross-project UI correction, but the lesson remains only in the conversation and the same issue can recur.
 Solution: Classify scope first. If global, add or update one concise entry in this index; if local, update the closest repo skill or AGENTS.md.
 Validation: The new rule is searchable by symptom and includes trigger terms, solution, and a concrete check.
 

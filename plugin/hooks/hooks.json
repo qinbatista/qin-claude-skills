@@ -1,0 +1,17 @@
+{
+  "description": "Qin general pack: compact standing rules plus project housekeeping signals at session start. Prints only a few lines; silent about the project when there is nothing to report.",
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|clear|compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -B \"${CLAUDE_PLUGIN_ROOT}/hooks/session_start.py\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

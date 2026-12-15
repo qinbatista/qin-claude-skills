@@ -5,17 +5,14 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_RULE = "prefer the Codex or ChatGPT built-in browser surface"
+DEFAULT_RULE = "built-in browser pane"
 EXTERNAL_RULE = "Use a named external browser only when the user explicitly requests that browser."
 FALLBACK_RULE = "If the built-in browser is unavailable, record that limitation"
 
 
 class BrowserTestingPolicyTests(unittest.TestCase):
     def test_policy_owner_and_bootstrap_use_the_builtin_browser_by_default(self):
-        entries = (
-            ROOT / "task-analyze-skill/assets/global-agents-entry-rule.md",
-            ROOT / "workflow-skill/SKILL.md",
-        )
+        entries = (ROOT / "workflow-skill/SKILL.md",)
         for path in entries:
             with self.subTest(path=path):
                 text = path.read_text(encoding="utf-8")
@@ -40,7 +37,6 @@ class BrowserTestingPolicyTests(unittest.TestCase):
 
     def test_policy_does_not_leave_the_old_unconditional_browser_show_rule(self):
         for relative in (
-            "task-analyze-skill/assets/global-agents-entry-rule.md",
             "workflow-skill/SKILL.md",
             "verify-skill/SKILL.md",
             "code-skill/references/skill-platform-compatibility.md",

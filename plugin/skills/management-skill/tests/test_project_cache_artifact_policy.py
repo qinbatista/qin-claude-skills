@@ -18,12 +18,9 @@ from hidden_process import hidden_process_options
 
 
 SKILLS_ROOT = Path(__file__).resolve().parents[2]
-GLOBAL_ENTRY_RULE_PATH = SKILLS_ROOT / "task-analyze-skill" / "assets" / "global-agents-entry-rule.md"
+# The repository root (above plugin/skills) owns the ignored Cache used by fixtures.
+PROJECT_ROOT = SKILLS_ROOT.parents[1]
 PROJECT_CACHE_POLICY_PATH = SKILLS_ROOT / "workflow-skill" / "references" / "project-cache-artifact-policy.md"
-SYNC_SCRIPT_PATH = SKILLS_ROOT / "management-skill" / "scripts" / "sync_global_skills.py"
-SYNC_SPEC = importlib.util.spec_from_file_location("sync_global_skills", SYNC_SCRIPT_PATH)
-SYNC = importlib.util.module_from_spec(SYNC_SPEC)
-SYNC_SPEC.loader.exec_module(SYNC)
 ARTIFACT_SCRIPT_PATH = SKILLS_ROOT / "workflow-skill" / "scripts" / "task_artifact_paths.py"
 ARTIFACT_SPEC = importlib.util.spec_from_file_location("policy_task_artifact_paths", ARTIFACT_SCRIPT_PATH)
 ARTIFACTS = importlib.util.module_from_spec(ARTIFACT_SPEC)
@@ -43,13 +40,13 @@ NATIVE_FIXTURE_CLEANUP = (sys.platform == "darwin" or sys.platform.startswith("l
 
 @contextmanager
 def external_fixture(task_name="external-policy-test", *, cache_root=None):
-    configured = cache_root if cache_root is not None else os.environ.get("CODEX_PROJECT_CACHE_ROOT")
+    configured = cache_root if cache_root is not None else os.environ.get("QIN_PROJECT_CACHE_ROOT")
     if not configured and not NATIVE_FIXTURE_CLEANUP:
-        raise RuntimeError("Fixture-owned runs need the supported native cleanup probe; supply an existing CODEX_PROJECT_CACHE_ROOT so its caller retains the outer lifecycle")
+        raise RuntimeError("Fixture-owned runs need the supported native cleanup probe; supply an existing QIN_PROJECT_CACHE_ROOT so its caller retains the outer lifecycle")
     task_id = f"{task_name}-{uuid.uuid4().hex}"
     task_root = None
     try:
-        task_root = ARTIFACTS.validate_task_directory(configured, SKILLS_ROOT) if configured else ARTIFACTS.resolve_task_artifact_root(SKILLS_ROOT, task_id, create=True)
+        task_root = ARTIFACTS.validate_task_directory(configured, PROJECT_ROOT) if configured else ARTIFACTS.resolve_task_artifact_root(PROJECT_ROOT, task_id, create=True)
         if not task_root.is_dir():
             raise ValueError("The configured fixture owner must already exist")
         with tempfile.TemporaryDirectory(prefix="p-", dir=task_root) as directory:
@@ -57,8 +54,8 @@ def external_fixture(task_name="external-policy-test", *, cache_root=None):
     finally:
         if not configured and task_root is not None:
             cleanup = ARTIFACTS.task_cache_cleanup
-            result = cleanup.checkpoint(SKILLS_ROOT, task_id, phase="finish", current_run=task_root, apply=True, requested_only=True)
-            record = cleanup._registry(task_root.parent, SKILLS_ROOT) / "runs" / (cleanup._key(task_root) + ".json")
+            result = cleanup.checkpoint(PROJECT_ROOT, task_id, phase="finish", current_run=task_root, apply=True, requested_only=True)
+            record = cleanup._registry(task_root.parent, PROJECT_ROOT) / "runs" / (cleanup._key(task_root) + ".json")
             if not result.get("requested_complete") or task_root.exists() or record.exists():
                 own = [item for item in result["results"] if item.get("path") == str(task_root) or item.get("record") == str(record)]
                 diagnostic = {key: str(value)[:600] for key, value in (own[0] if own else {"reason": "Exact owner not reached before checkpoint budget"}).items() if key in {"action", "reason", "path", "record"}}
@@ -303,7 +300,7 @@ class ProjectCacheArtifactPolicyTests(unittest.TestCase):
                 self.assertTrue((self.fixture_root / "active.txt").is_file())
 
         with mock.patch.dict(os.environ):
-            os.environ.pop("CODEX_PROJECT_CACHE_ROOT", None)
+            os.environ.pop("QIN_PROJECT_CACHE_ROOT", None)
             for outcome in ("success", "setup-failure", "body-failure", "timeout", "cancel"):
                 with self.subTest(outcome=outcome):
                     case = FixtureCase()
@@ -318,7 +315,7 @@ class ProjectCacheArtifactPolicyTests(unittest.TestCase):
                         self.assertEqual(len(result.failures), 1 if outcome == "body-failure" else 0, result.failures)
                     root = observed[-1]
                     cleanup = ARTIFACTS.task_cache_cleanup
-                    record = cleanup._registry(root.parent, SKILLS_ROOT) / "runs" / (cleanup._key(root) + ".json")
+                    record = cleanup._registry(root.parent, PROJECT_ROOT) / "runs" / (cleanup._key(root) + ".json")
                     self.assertFalse(root.exists())
                     self.assertFalse(record.exists())
         self.assertEqual(cleanup_observations, [b"active until actual teardown"] * 5)
@@ -330,7 +327,7 @@ class ProjectCacheArtifactPolicyTests(unittest.TestCase):
             marker = fixture / "caller-owned.txt"
             marker.write_bytes(b"keep caller owner")
             cleanup = ARTIFACTS.task_cache_cleanup
-            record = cleanup._registry(SKILLS_ROOT / "Cache", SKILLS_ROOT) / "runs" / (cleanup._key(caller) + ".json")
+            record = cleanup._registry(PROJECT_ROOT / "Cache", PROJECT_ROOT) / "runs" / (cleanup._key(caller) + ".json")
             before = record.read_bytes() if record.exists() else None
             with external_fixture(cache_root=caller) as borrowed:
                 (borrowed / "fixture.txt").write_bytes(b"borrowed scratch")
@@ -359,7 +356,7 @@ class ProjectCacheArtifactPolicyTests(unittest.TestCase):
                     finished.set()
 
         with mock.patch.dict(os.environ):
-            os.environ.pop("CODEX_PROJECT_CACHE_ROOT", None)
+            os.environ.pop("QIN_PROJECT_CACHE_ROOT", None)
             threads = [threading.Thread(target=worker, args=(index,)) for index in range(2)]
             for thread in threads:
                 thread.start()
@@ -371,7 +368,7 @@ class ProjectCacheArtifactPolicyTests(unittest.TestCase):
                 self.assertTrue(paths[1].is_dir())
                 self.assertTrue((paths[1] / ".codex-task-resource-ledger.json").exists())
                 cleanup = ARTIFACTS.task_cache_cleanup
-                record = cleanup._registry(paths[1].parent.parent, SKILLS_ROOT) / "runs" / (cleanup._key(paths[1].parent) + ".json")
+                record = cleanup._registry(paths[1].parent.parent, PROJECT_ROOT) / "runs" / (cleanup._key(paths[1].parent) + ".json")
                 self.assertEqual(json.loads(record.read_text())["state"], "working")
             finally:
                 released.set()
@@ -404,42 +401,14 @@ class ProjectCacheArtifactPolicyTests(unittest.TestCase):
                 self.assertIn(required, text)
         self.assertNotIn("outside every project directory and Codex-managed storage", text)
 
-    def test_all_managed_entries_link_the_single_cache_policy_before_support_writes(self):
+    def test_all_managed_entries_keep_scratch_in_the_single_project_cache_policy(self):
+        # Workflow owns the single policy; other entries name the project Cache and link the owner rather than copy it.
         for skill in PRIMARY_SKILLS:
             text = (SKILLS_ROOT / skill / "SKILL.md").read_text(encoding="utf-8")
             with self.subTest(skill=skill):
-                self.assertIn("project-cache-artifact-policy.md", text)
-                self.assertIn("first write", text)
                 self.assertIn("Cache", text)
-
-    def test_installable_entry_preserves_global_agents_and_requires_project_cache(self):
-        text = GLOBAL_ENTRY_RULE_PATH.read_text(encoding="utf-8")
-        for required in (
-            "deploy, pull, and sync preserve user AGENTS.md files",
-            "owning project's ignored Cache/temp-<task>/",
-            "from their first write",
-            "fresh task run for each execution",
-            "child TMP/TEMP/TMPDIR",
-            "actual runtime or asset owners",
-            "temporary files never enter Git",
-            "minimum recovery inputs/state",
-            "preserve unrelated work",
-        ):
-            with self.subTest(rule=required):
-                self.assertIn(required, text)
-        self.assertNotIn("outside every project directory and Codex-managed storage", text)
-
-    @unittest.skipUnless(
-        os.environ.get("VERIFY_INSTALLED_GLOBAL_SKILLS") == "1",
-        "installed Skill policy is checked after deployment; user AGENTS is preserved",
-    )
-    def test_installed_skill_entries_have_the_same_external_contract(self):
-        installed_root = Path.home() / ".agents" / "skills"
-        for skill in PRIMARY_SKILLS:
-            expected = (SKILLS_ROOT / skill / "SKILL.md").read_bytes()
-            actual = (installed_root / skill / "SKILL.md").read_bytes()
-            with self.subTest(skill=skill):
-                self.assertEqual(actual, expected)
+        self.assertIn("project-cache-artifact-policy.md", (SKILLS_ROOT / "workflow-skill" / "SKILL.md").read_text(encoding="utf-8"))
+        self.assertIn("first write", PROJECT_CACHE_POLICY_PATH.read_text(encoding="utf-8"))
 
     def test_resource_cleanup_is_exact_and_preserves_review_recovery_and_other_tasks(self):
         text = (SKILLS_ROOT / "workflow-skill/references/task-resource-lifecycle.md").read_text(encoding="utf-8")
@@ -456,11 +425,8 @@ class ProjectCacheArtifactPolicyTests(unittest.TestCase):
             self.assertIn(required, text)
         self.assertNotIn("`Cache/temp-<task>/` scratch", text)
         owners = (
-            SKILLS_ROOT / "AGENTS.md",
             SKILLS_ROOT / "workflow-skill/SKILL.md",
-            SKILLS_ROOT / "verify-skill/SKILL.md",
-            SKILLS_ROOT / "management-skill/SKILL.md",
-            GLOBAL_ENTRY_RULE_PATH,
+            SKILLS_ROOT / "workflow-skill/references/task-resource-lifecycle.md",
             PROJECT_CACHE_POLICY_PATH,
         )
         for path in owners:
@@ -484,23 +450,6 @@ class ProjectCacheArtifactPolicyTests(unittest.TestCase):
         ):
             self.assertIn(required, text)
         self.assertNotIn("Cache/remote-ai-paths/registry.json", text)
-
-    def test_public_readmes_inherit_the_maintained_external_policy(self):
-        with external_fixture() as fixture:
-            with mock.patch.dict(os.environ, {"CODEX_PROJECT_CACHE_ROOT": str(fixture)}):
-                with SYNC.temporary_workspace("readme-policy-") as workspace:
-                    SYNC.render_source_readmes(workspace, [SKILLS_ROOT / name for name in PRIMARY_SKILLS])
-                    for suffix in ("", ".zh"):
-                        template = SKILLS_ROOT / "management-skill/assets/readme" / f"github-readme-template{suffix}.md"
-                        rule = next(
-                            line for line in template.read_text(encoding="utf-8").splitlines()
-                            if "Cache/temp-<task>/" in line
-                        )
-                        with self.subTest(language=suffix or "en"):
-                            published = (workspace / f"README{suffix}.md").read_text(encoding="utf-8")
-                            self.assertIn(rule, published)
-                            self.assertIn("Cache/temp-<task>/", rule)
-                self.assertFalse(workspace.exists())
 
     def test_resolved_projects_and_tasks_are_isolated_and_preserve_canonical_cache(self):
         with external_fixture() as fixture:
@@ -606,43 +555,6 @@ class ProjectCacheArtifactPolicyTests(unittest.TestCase):
             self.assertEqual(list(following.iterdir()), [sentinel])
             self.assertEqual(sentinel.read_bytes(), b"keep unrelated destination")
             self.assertEqual((previous / "input.bin").read_bytes(), b"keep original")
-
-    def test_management_workspace_cleanup_is_scoped_and_keeps_adjacent_resources(self):
-        with external_fixture() as fixture:
-            retained = fixture / "retained.bin"
-            retained.write_bytes(b"keep for user review")
-            with mock.patch.dict(os.environ, {"CODEX_PROJECT_CACHE_ROOT": str(fixture)}):
-                with SYNC.temporary_workspace("mirror-") as workspace:
-                    marker = workspace / "marker.txt"
-                    marker.write_text("external support\n", encoding="utf-8")
-                    self.assertEqual(workspace.parent, fixture)
-                    self.assertTrue(workspace.is_relative_to(SKILLS_ROOT / "Cache"))
-                    self.assertEqual(marker.read_text(encoding="utf-8"), "external support\n")
-                self.assertFalse(workspace.exists())
-                self.assertEqual(retained.read_bytes(), b"keep for user review")
-
-    def test_invalid_management_paths_fail_before_any_scratch_write(self):
-        invalid_paths = (
-            SKILLS_ROOT / "management-skill",
-            Path.home() / ".codex" / "policy-test",
-            Path("relative-scratch"),
-            Path("%SystemDrive%") / "policy-test",
-        )
-        for invalid in invalid_paths:
-            with self.subTest(invalid=invalid):
-                with mock.patch.dict(os.environ, {"CODEX_PROJECT_CACHE_ROOT": str(invalid)}):
-                    with mock.patch.object(Path, "mkdir", side_effect=AssertionError("invalid scratch must fail before writing")):
-                        with self.assertRaises(ValueError):
-                            with SYNC.temporary_workspace("rejected-"):
-                                self.fail("invalid scratch was accepted")
-
-    def test_management_default_state_and_support_are_in_project_cache(self):
-        self.assertEqual(SYNC.DEFAULT_SOURCE_DIR, SYNC_SCRIPT_PATH.resolve().parents[2])
-        expected_root = ARTIFACTS.resolve_task_artifact_root(SYNC.DEFAULT_PROJECT_ROOT, "management-skill-sync", run_id=ARTIFACTS.task_artifact_run_id(SYNC.DEFAULT_CACHE_ROOT))
-        self.assertEqual(SYNC.DEFAULT_CACHE_ROOT, expected_root)
-        self.assertEqual(SYNC.DEFAULT_STATE_FILE, expected_root / "state" / "management-skill-sync.json")
-        self.assertEqual(expected_root.parent, SYNC.DEFAULT_PROJECT_ROOT / "Cache")
-
 
 if __name__ == "__main__":
     unittest.main()

@@ -10,14 +10,14 @@ import sys
 import tempfile
 from pathlib import Path
 
-from project_change_memory import DEFAULT_VAULT, _obsidian_config_paths, _resolve_vault
+from project_change_memory import DEFAULT_VAULT, VAULT_ENVIRONMENT, _obsidian_config_paths, _resolve_vault, claude_home
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "code-skill" / "scripts"))
 from hidden_process import hidden_process_options
 
 
 GENERATOR_URL = "https://github.com/qinbatista/qin-llm-wiki.git"
-BACKUP_MESSAGE = "Back up this entire vault regularly. It holds all Codex and project memory; a local installation alone is not a backup."
+BACKUP_MESSAGE = "Back up this entire vault regularly. It holds all agent and project memory; a local installation alone is not a backup."
 
 
 def _memory_vault(path):
@@ -25,7 +25,7 @@ def _memory_vault(path):
 
 
 def _target_path(vault):
-    configured = str(os.environ.get("CODEX_OBSIDIAN_VAULT", "")).strip()
+    configured = str(os.environ.get(VAULT_ENVIRONMENT, "")).strip()
     return Path(vault or configured or DEFAULT_VAULT).expanduser().absolute()
 
 
@@ -52,9 +52,9 @@ def _guard_location(target, project_root):
     if target.is_symlink():
         raise ValueError("memory vault target must not be a symlink")
     resolved = target.resolve(strict=False)
-    codex_root = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex").expanduser().resolve()
-    if resolved == codex_root or resolved.is_relative_to(codex_root):
-        raise ValueError("memory vault must be outside Codex local folders")
+    for claude_root in {claude_home().expanduser().resolve(), (Path.home() / ".claude").resolve()}:
+        if resolved == claude_root or resolved.is_relative_to(claude_root):
+            raise ValueError("memory vault must be outside Claude local folders")
     if any(part.casefold() == "cache" for part in resolved.parts):
         raise ValueError("memory vault must be outside Cache folders")
     if project_root is not None:
@@ -78,7 +78,7 @@ def _run(command, *, cwd=None, env=None, timeout=120):
 
 def ensure_vault(*, vault=None, project_root=None, source=None, existing_only=False):
     """Reuse a vault; create one only when the caller permits setup writes."""
-    configured = bool(str(os.environ.get("CODEX_OBSIDIAN_VAULT", "")).strip())
+    configured = bool(str(os.environ.get(VAULT_ENVIRONMENT, "")).strip())
     if vault is None and not configured:
         registered = _registered_vaults()
         memory_vaults = [path for path in registered if _memory_vault(path)]

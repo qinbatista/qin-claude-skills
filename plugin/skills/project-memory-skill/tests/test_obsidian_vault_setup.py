@@ -49,9 +49,9 @@ class ObsidianVaultSetupTests(unittest.TestCase):
         location_fixture.start()
         self.addCleanup(location_fixture.stop)
 
-    def test_creates_vault_outside_codex_and_reuses_it(self):
+    def test_creates_vault_outside_claude_and_reuses_it(self):
         vault = self.root / "Obsidian" / "Memory"
-        with mock.patch.dict(os.environ, {"CODEX_HOME": str(self.root / "codex")}, clear=False):
+        with mock.patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": str(self.root / "claude")}, clear=False):
             created = SETUP.ensure_vault(vault=vault, source=self.source)
             reused = SETUP.ensure_vault(vault=vault, source=self.source)
         self.assertEqual(created["status"], "created")
@@ -61,11 +61,11 @@ class ObsidianVaultSetupTests(unittest.TestCase):
         self.assertTrue((vault / "AI Memory" / "ai_memory.py").is_file())
         self.assertTrue((vault / "AI Memory" / "events.jsonl").is_file())
         self.assertFalse((vault / ".git").exists())
-        self.assertFalse((self.root / "codex").exists())
+        self.assertFalse((self.root / "claude").exists())
 
     def test_no_configured_vault_uses_durable_default(self):
         target = self.root / "Documents" / "Obsidian" / "LLM Memory"
-        with mock.patch.dict(os.environ, {"CODEX_HOME": str(self.root / "codex"), "CODEX_OBSIDIAN_VAULT": ""}, clear=False):
+        with mock.patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": str(self.root / "claude"), "CLAUDE_OBSIDIAN_VAULT": ""}, clear=False):
             with mock.patch.object(SETUP, "DEFAULT_VAULT", target), mock.patch.object(SETUP, "_resolve_vault", return_value=None), mock.patch.object(SETUP, "_obsidian_config_paths", return_value=[]):
                 result = SETUP.ensure_vault(source=self.source)
         self.assertEqual(result["status"], "created")
@@ -74,7 +74,7 @@ class ObsidianVaultSetupTests(unittest.TestCase):
 
     def test_existing_only_never_creates_missing_vault_or_parent(self):
         target = self.root / "absent-parent" / "Memory"
-        with mock.patch.dict(os.environ, {"CODEX_OBSIDIAN_VAULT": ""}, clear=False), mock.patch.object(SETUP, "DEFAULT_VAULT", target), mock.patch.object(SETUP, "_resolve_vault", return_value=None), mock.patch.object(SETUP, "_obsidian_config_paths", return_value=[]):
+        with mock.patch.dict(os.environ, {"CLAUDE_OBSIDIAN_VAULT": ""}, clear=False), mock.patch.object(SETUP, "DEFAULT_VAULT", target), mock.patch.object(SETUP, "_resolve_vault", return_value=None), mock.patch.object(SETUP, "_obsidian_config_paths", return_value=[]):
             result = SETUP.ensure_vault(existing_only=True, source=self.source)
         self.assertEqual(result["reason"], "vault_creation_disabled")
         self.assertFalse(target.parent.exists())
@@ -90,33 +90,33 @@ class ObsidianVaultSetupTests(unittest.TestCase):
 
     def test_existing_only_native_cli_returns_pending_without_writes(self):
         target = self.root / "cli-missing-parent" / "Memory"
-        environment = dict(os.environ, CODEX_HOME=str(self.root / "codex"), CODEX_OBSIDIAN_VAULT="", PYTHONDONTWRITEBYTECODE="1")
+        environment = dict(os.environ, CLAUDE_CONFIG_DIR=str(self.root / "claude"), CLAUDE_OBSIDIAN_VAULT="", HOME=str(self.root / "home"), PYTHONDONTWRITEBYTECODE="1")
         result = subprocess.run([sys.executable, "-B", str(SCRIPTS / "obsidian_vault_setup.py"), "--vault", str(target), "--existing-only"], env=environment, capture_output=True, text=True, timeout=15, **hidden_process_options())
         self.assertEqual(result.returncode, 1, result.stderr)
         self.assertEqual(json.loads(result.stdout)["reason"], "vault_creation_disabled")
         self.assertFalse(target.parent.exists())
-        self.assertFalse((self.root / "codex").exists())
+        self.assertFalse((self.root / "claude").exists())
 
     def test_registered_vault_waits_for_sync_instead_of_creating_blank_default(self):
         registered = self.root / "iCloud" / "MyAILLM"
         default = self.root / "Documents" / "Obsidian" / "LLM Memory"
         config = self.root / "obsidian.json"
         config.write_text(json.dumps({"vaults": {"old": {"path": str(registered), "open": True}}}), encoding="utf-8")
-        with mock.patch.dict(os.environ, {"CODEX_HOME": str(self.root / "codex"), "CODEX_OBSIDIAN_VAULT": ""}, clear=False):
+        with mock.patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": str(self.root / "claude"), "CLAUDE_OBSIDIAN_VAULT": ""}, clear=False):
             with mock.patch.object(SETUP, "DEFAULT_VAULT", default), mock.patch.object(SETUP, "_obsidian_config_paths", return_value=[config]):
                 result = SETUP.ensure_vault(source=self.source)
         self.assertEqual(result["reason"], "registered_vault_unavailable")
         self.assertEqual(result["vault"], str(registered))
         self.assertFalse(default.exists())
         (registered / "AI Memory").mkdir(parents=True)
-        with mock.patch.dict(os.environ, {"CODEX_HOME": str(self.root / "codex"), "CODEX_OBSIDIAN_VAULT": ""}, clear=False):
+        with mock.patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": str(self.root / "claude"), "CLAUDE_OBSIDIAN_VAULT": ""}, clear=False):
             with mock.patch.object(SETUP, "DEFAULT_VAULT", default), mock.patch.object(SETUP, "_obsidian_config_paths", return_value=[config]):
                 partial = SETUP.ensure_vault(source=self.source)
         self.assertEqual(partial["reason"], "registered_vault_unavailable")
         self.assertFalse(default.exists())
         (registered / "AI Memory").rmdir()
         (registered / "Projects").mkdir()
-        with mock.patch.dict(os.environ, {"CODEX_HOME": str(self.root / "codex"), "CODEX_OBSIDIAN_VAULT": ""}, clear=False):
+        with mock.patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": str(self.root / "claude"), "CLAUDE_OBSIDIAN_VAULT": ""}, clear=False):
             with mock.patch.object(SETUP, "DEFAULT_VAULT", default), mock.patch.object(SETUP, "_obsidian_config_paths", return_value=[config]):
                 projects_only = SETUP.ensure_vault(source=self.source)
         self.assertEqual(projects_only["reason"], "registered_vault_unavailable")
@@ -129,7 +129,7 @@ class ObsidianVaultSetupTests(unittest.TestCase):
         (registered / "AI Memory" / "ai_memory.py").write_text("# existing vault\n", encoding="utf-8")
         config = self.root / "obsidian.json"
         config.write_text(json.dumps({"vaults": {"old": {"path": str(registered), "open": False}}}), encoding="utf-8")
-        with mock.patch.dict(os.environ, {"CODEX_HOME": str(self.root / "codex"), "CODEX_OBSIDIAN_VAULT": ""}, clear=False):
+        with mock.patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": str(self.root / "claude"), "CLAUDE_OBSIDIAN_VAULT": ""}, clear=False):
             with mock.patch.object(SETUP, "_obsidian_config_paths", return_value=[config]):
                 result = SETUP.ensure_vault(source=self.source)
         self.assertEqual(result["status"], "ready")
@@ -137,16 +137,18 @@ class ObsidianVaultSetupTests(unittest.TestCase):
 
     def test_configured_missing_vault_does_not_create_empty_replacement(self):
         configured = self.root / "iCloud" / "MyAILLM"
-        with mock.patch.dict(os.environ, {"CODEX_HOME": str(self.root / "codex"), "CODEX_OBSIDIAN_VAULT": str(configured)}, clear=False):
+        with mock.patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": str(self.root / "claude"), "CLAUDE_OBSIDIAN_VAULT": str(configured)}, clear=False):
             result = SETUP.ensure_vault(source=self.source)
         self.assertEqual(result["reason"], "configured_vault_unavailable")
         self.assertFalse(configured.exists())
 
-    def test_refuses_codex_and_project_locations(self):
-        logical_root = Path.home() / "Documents" / "vault-location-fixture"
+    def test_refuses_claude_and_project_locations(self):
+        # Logical paths outside any temporary Cache; nothing under them is created.
+        home = Path(self.root.anchor) / "qin-logical-home"
+        logical_root = home / "Documents" / "vault-location-fixture"
         project = logical_root / "project"
-        targets = ((logical_root / "codex" / "memory", None), (project / "vault", project), (logical_root / "Cache" / "vault", None))
-        with mock.patch.dict(os.environ, {"CODEX_HOME": str(logical_root / "codex")}, clear=False):
+        targets = ((logical_root / "claude" / "memory", None), (home / ".claude" / "memory", None), (project / "vault", project), (logical_root / "Cache" / "vault", None))
+        with mock.patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": str(logical_root / "claude")}, clear=False), mock.patch.object(SETUP.Path, "home", return_value=home):
             with mock.patch.object(SETUP, "_guard_location", side_effect=self.real_location_guard):
                 with mock.patch.object(SETUP, "_memory_vault", side_effect=AssertionError("unsafe location must fail before vault access")):
                     for target, project_root in targets:
@@ -155,14 +157,21 @@ class ObsidianVaultSetupTests(unittest.TestCase):
                             self.assertEqual(result["reason"], "unsafe_vault_location")
 
     def test_existing_vault_can_be_its_own_workspace_but_a_project_cannot_create_one_in_place(self):
-        logical = Path.home() / "Documents" / "existing-memory-vault-fixture"
-        with mock.patch.object(SETUP, "_guard_location", side_effect=self.real_location_guard):
+        home = Path(self.root.anchor) / "qin-logical-home"
+        logical = home / "Documents" / "existing-memory-vault-fixture"
+        with mock.patch.object(SETUP, "_guard_location", side_effect=self.real_location_guard), mock.patch.object(SETUP.Path, "home", return_value=home), mock.patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": ""}, clear=False):
             with mock.patch.object(SETUP, "_memory_vault", return_value=True), mock.patch.object(SETUP, "_run", side_effect=AssertionError("existing vault must not run a generator")):
                 result = SETUP.ensure_vault(vault=logical, project_root=logical)
                 self.assertEqual((result["status"], result["created"]), ("ready", False))
             with mock.patch.object(SETUP, "_memory_vault", return_value=False):
                 result = SETUP.ensure_vault(vault=logical, project_root=logical, source=self.source)
                 self.assertEqual((result["reason"], result["created"]), ("unsafe_vault_location", False))
+
+    def test_only_the_claude_vault_variable_selects_a_vault(self):
+        with mock.patch.dict(os.environ, {"CLAUDE_OBSIDIAN_VAULT": "", "CODEX_OBSIDIAN_VAULT": str(self.root / "codex-vault")}, clear=False), mock.patch.object(SETUP, "DEFAULT_VAULT", self.root / "default"):
+            self.assertEqual(SETUP._target_path(None), (self.root / "default").absolute())
+        with mock.patch.dict(os.environ, {"CLAUDE_OBSIDIAN_VAULT": str(self.root / "claude-vault")}, clear=False):
+            self.assertEqual(SETUP._target_path(None), (self.root / "claude-vault").absolute())
 
     def test_preserves_nonempty_directory(self):
         vault = self.root / "other-vault"

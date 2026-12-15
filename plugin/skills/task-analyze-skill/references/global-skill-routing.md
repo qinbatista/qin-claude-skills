@@ -1,32 +1,27 @@
-# Qin global Skill routing
+# Qin Skill routing (Claude Code)
 
-Apply the current project's startup and source-owner rules first. Select by the requested work and actual project context. Open the matched installed `SKILL.md` before the corresponding work, including when the user does not name a Skill. A Skill name or description alone does not load its workflow.
+Apply the current project's guidance (CLAUDE.md, AGENTS.md, AI index) first. Then open the Skill that owns the work, even when the user does not name it. A description alone does not load a workflow: invoke the Skill (or read its `SKILL.md`) before the corresponding work.
 
-Follow the links relative to this guide so the Skills come from the same installation. For explicit invocation, use the name Codex lists, such as `$code-skill` for the grouped install or `$qin-codex-skills:code-skill` for the plugin. If an optional pack is absent, report that entry as unavailable and use the applicable project workflow.
+Manual invocation uses the plugin-qualified name, for example `/qin-claude-skills:code-skill`. Links below are relative, so every Skill comes from the same installation.
 
-| Work | Required entry |
+| Work | Owner |
 | --- | --- |
-| Start, scope, resume or close project work | [Task Analyze](../SKILL.md) |
-| Coordinate work, Git delivery, waits and task resources from acquisition to cleanup | [Workflow](../../workflow-skill/SKILL.md) |
-| Write, refactor, repair or review code and run language-neutral or Python checks | [Code](../../code-skill/SKILL.md) |
+| Start, scope, resume or close project work; final Skills/Memory report | [Task Analyze](../SKILL.md) |
+| Git delivery, parallel work, monitoring, waits, task Cache and resource cleanup | [Workflow](../../workflow-skill/SKILL.md) |
+| Write, refactor, repair or review code; architecture; Python and language-neutral rules | [Code](../../code-skill/SKILL.md) |
 | Create, edit or test reusable prompts and durable AI instructions | [Prompt](../../prompt-skill/SKILL.md) |
-| Select evidence or verify changed behavior and consequential outputs | [Verify](../../verify-skill/SKILL.md) |
-| Plan repeatable local work, optimize code or workflows, or audit and ablate unstructured agent-facing text | [Optimization](../../optimization-skill/SKILL.md) |
-| Recall or maintain project knowledge in Obsidian | [Project Memory](../../project-memory-skill/SKILL.md) |
-| Maintain Skills, installations and project AI indexes | [Skill Management](../../management-skill/SKILL.md) |
+| Choose evidence and verify changed behavior or consequential outputs | [Verify](../../verify-skill/SKILL.md) |
+| Repeatable local checks, performance or workflow optimization, token/context cost, or auditing and ablating unstructured agent-facing text | [Optimization](../../optimization-skill/SKILL.md) |
+| Recall or record project knowledge, decisions and issues in the shared Obsidian vault | [Project Memory](../../project-memory-skill/SKILL.md) |
+| Create, install, update, release or repair Skills; project AI index and root guidance | [Management](../../management-skill/SKILL.md) |
 
-For language, platform or feature-specific work, also match the descriptions of other installed Skills. When a matching pack supplies its own `*/references/global-skill-routing.md`, read it and open the entries it selects. Otherwise open the matching Skill directly. Code supplies the shared writing rules and Verify the evidence standards.
+## Combining Skills
 
-## Require routing across projects
+- One task usually needs Task Analyze plus one domain owner plus Verify. Add a second domain only for a real dependency, change or proof.
+- Code supplies shared writing rules; Verify supplies evidence standards; Workflow owns resources and Git; Project Memory owns durable knowledge. Link to the owner instead of copying its procedure.
+- Language-, platform- or engine-specific packs add their own owners. When the Qin Unity pack (`qin-claude-unity-skill`) is installed, Unity, C# gameplay, Unity UI, assets, effects, animation, testing and performance work routes through its Skills, and every Unity change ends with its runtime cost review. General Skills still own scope, Git, Cache, memory and final reporting.
+- If a matching Skill or pack is not installed, say so once and continue with the project's own workflow.
 
-The example below assumes the grouped user installation. For a plugin-only setup, replace the instruction to read the fixed path with an instruction to open the routing guide linked from the installed `$qin-codex-skills:task-analyze-skill`.
+## Delegation
 
-Set `developer_instructions` in the Codex user `config.toml` under `CODEX_HOME` (default `~/.codex`). Append the paragraph to the existing value when that key is already present. [Codex configuration reference](https://learn.chatgpt.com/docs/config-file/config-reference)
-
-```toml
-developer_instructions = """
-For tasks involving Qin's project workflow, code, prompts, verification, optimization, project memory, Skill management or another installed Qin Skill, follow the applicable project's startup and source-owner rules. Read ~/.agents/skills/qin-codex-skills/task-analyze-skill/references/global-skill-routing.md and open every matching installed SKILL.md before the corresponding work, even if the user does not name a Skill.
-"""
-```
-
-Verify in a fresh session with an ordinary task and check that it opens the installed Skill. Remove the routing paragraph from the user setting when uninstalling the pack.
+Subagents start with a clean context and do not inherit loaded Skills. When delegating, name the Skill the branch must follow (or use the bundled `qin-verifier` agent for independent verification) and collect the branch's actual Skill use for the final report.

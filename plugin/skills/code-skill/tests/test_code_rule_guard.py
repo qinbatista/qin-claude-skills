@@ -1,4 +1,5 @@
 import importlib.util
+import sys
 import unittest
 from pathlib import Path
 
@@ -26,7 +27,9 @@ class CodeRuleGuardTests(unittest.TestCase):
     def test_pattern_wildcard_and_real_semantic_boundary_are_allowed(self):
         boundary = "# code-gate: semantic-boundary=public validation\ndef save_data(value):\n    return provider.save_data(value)\n"
         self.assertNotIn("pass-through-wrapper", self.codes(boundary, ".py"))
-        self.assertEqual(self.codes("match value:\n    case _:\n        pass\n", ".py"), set())
+        wildcard = "match value:\n    case _:\n        pass\n"
+        # The guard parses with the active interpreter; match statements need Python 3.10+.
+        self.assertEqual(self.codes(wildcard, ".py"), set() if sys.version_info >= (3, 10) else {"parse-error"})
 
     def test_empty_semantic_boundary_reason_does_not_bypass_wrapper_rule(self):
         boundary = "# code-gate: semantic-boundary=\ndef save_data(value):\n    return provider.save_data(value)\n"

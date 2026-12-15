@@ -30,7 +30,10 @@ from hidden_process import hidden_process_options
 
 
 RUN_NAME_RE = re.compile(r"temp-(?P<task_key>[0-9a-f]{24})-(?P<run_id>[0-9a-f]{32})")
-RUN_ENVIRONMENT_KEYS = ("TMP", "TEMP", "TMPDIR", "XDG_CACHE_HOME", "PIP_CACHE_DIR", "NPM_CONFIG_CACHE", "npm_config_cache", "PYTHONDONTWRITEBYTECODE", "CODEX_PROJECT_CACHE_ROOT")
+RUN_ENVIRONMENT_KEYS = ("TMP", "TEMP", "TMPDIR", "XDG_CACHE_HOME", "PIP_CACHE_DIR", "NPM_CONFIG_CACHE", "npm_config_cache", "PYTHONDONTWRITEBYTECODE", "QIN_PROJECT_CACHE_ROOT")
+# Agent-client storage never owns task Cache, cleanup or traversal: this client's home
+# plus the sibling clients that may share the machine (matched by name only, never read).
+CLIENT_STORAGE_NAMES = frozenset({".claude", ".codex", ".agents"})  # isolation: detection-only
 
 
 @contextmanager
@@ -194,37 +197,40 @@ def _within(path: Path, root: Path) -> bool:
 def legacy_artifact_base(*, environ: Mapping[str, str] | None = None) -> Path:
     """Locate the retired native task store for read/cleanup compatibility."""
     environment = os.environ if environ is None else environ
-    match sys.platform:
-        case "win32":
-            return Path.home() / "YoFaAI" / "TaskArtifacts"
-        case "darwin":
-            return Path.home() / "Library" / "Application Support" / "YoFaAI" / "TaskArtifacts"
-        case "linux":
-            return Path(environment.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "YoFaAI" / "TaskArtifacts"
-        case _:
-            raise ValueError(f"unsupported task artifact host platform: {sys.platform}")
+    if sys.platform == "win32":
+        return Path.home() / "YoFaAI" / "TaskArtifacts"
+    if sys.platform == "darwin":
+        return Path.home() / "Library" / "Application Support" / "YoFaAI" / "TaskArtifacts"
+    if sys.platform == "linux":
+        return Path(environment.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "YoFaAI" / "TaskArtifacts"
+    raise ValueError(f"unsupported task artifact host platform: {sys.platform}")
 
 
 def _check_new_artifact_owner(project: Path, *, environ: Mapping[str, str] | None = None) -> None:
-    if _in_codex_storage(project, environ=environ):
-        raise ValueError("select the original project's Cache outside Codex storage and installed Skills")
+    if _in_client_storage(project, environ=environ):
+        raise ValueError("select the original project's Cache outside agent-client storage (Claude home) and installed Skills")
     legacy = legacy_artifact_base(environ=environ).resolve(strict=False)
     if _within(project, legacy) or (legacy.is_dir() and any(owner.samefile(legacy) for owner in (project, *project.parents))):
         raise ValueError("legacy task artifact stores are cleanup-only and cannot be project_root for new output; select the actual project or current workspace")
 
 
-def _codex_component(path: Path) -> bool:
-    return any(part.lower() in {".codex", ".agents", "codex-runtimes"} or part.lower().startswith("openai.codex_") for part in path.parts)
-
-
-def _in_codex_storage(path: Path, *, environ: Mapping[str, str] | None = None) -> bool:
+def claude_home(*, environ: Mapping[str, str] | None = None) -> Path:
+    """Claude Code's configuration home: CLAUDE_CONFIG_DIR, else ~/.claude."""
     environment = os.environ if environ is None else environ
-    configured = environment.get("CODEX_HOME")
-    codex = _absolute_path(configured, "CODEX_HOME").resolve(strict=False) if configured else Path.home() / ".codex"
-    if _codex_component(path) or _within(path, codex):
+    configured = environment.get("CLAUDE_CONFIG_DIR")
+    return _absolute_path(configured, "CLAUDE_CONFIG_DIR").resolve(strict=False) if configured else Path.home() / ".claude"
+
+
+def _client_storage_component(path: Path) -> bool:
+    return any(part.lower() in CLIENT_STORAGE_NAMES for part in path.parts)
+
+
+def _in_client_storage(path: Path, *, environ: Mapping[str, str] | None = None) -> bool:
+    home = claude_home(environ=environ)
+    if _client_storage_component(path) or _within(path, home):
         return True
     # macOS may expose the same directory under a different case or volume spelling.
-    return codex.is_dir() and any(owner.exists() and owner.samefile(codex) for owner in (path, *path.parents))
+    return home.is_dir() and any(owner.exists() and owner.samefile(home) for owner in (path, *path.parents))
 
 
 def validate_external_directory(
@@ -439,7 +445,7 @@ def task_artifact_environment(
     environment["PIP_CACHE_DIR"] = str(temporary / "pip")
     environment["NPM_CONFIG_CACHE"] = str(temporary / "npm")
     environment["npm_config_cache"] = str(temporary / "npm")
-    environment["CODEX_PROJECT_CACHE_ROOT"] = str(root)
+    environment["QIN_PROJECT_CACHE_ROOT"] = str(root)
     environment["PYTHONDONTWRITEBYTECODE"] = "1"
     environment.setdefault("DOTNET_EnableDiagnostics", "0")
     environment.setdefault("COMPlus_EnableDiagnostics", "0")

@@ -9,8 +9,10 @@ from pathlib import Path
 from unittest import mock
 
 
-ARTIFACT_PROJECT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ARTIFACT_PROJECT / "workflow-skill" / "scripts"))
+SKILLS_ROOT = Path(__file__).resolve().parents[2]
+# Test scratch belongs to the repository that owns plugin/skills: its Cache is ignored there.
+ARTIFACT_PROJECT = SKILLS_ROOT.parents[1]
+sys.path.insert(0, str(SKILLS_ROOT / "workflow-skill" / "scripts"))
 from task_artifact_paths import resolve_task_artifact_root
 
 
@@ -47,12 +49,15 @@ class SkillOptimizerPlatformTests(unittest.TestCase):
             for path in paths:
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text("pass\n", encoding="utf-8")
-            text = "`skills/code-skill/scripts/check.py` `<codex-home>/skills/project-memory-skill/scripts/memory.py` `~/.codex/skills/workflow-skill/scripts/run.py` `~/.agents/skills/verify-skill/check.py` and the external data file `AI Memory/ai_memory.py`"
+            text = "`skills/code-skill/scripts/check.py` `${CLAUDE_PLUGIN_ROOT}/skills/project-memory-skill/scripts/memory.py` `~/.claude/skills/qin-claude-skills/skills/workflow-skill/scripts/run.py` `${CLAUDE_SKILL_DIR}/../verify-skill/check.py` and the external data file `AI Memory/ai_memory.py`"
             for command_text in (text, text.replace("/", "\\")):
                 with self.subTest(command_text=command_text):
                     resolved, errors = OPTIMIZER.extract_command_paths(command_text, skill_dir, repo_root)
                     self.assertEqual([path.resolve() for path in paths], resolved)
                     self.assertEqual([], errors)
+            standalone, errors = OPTIMIZER.extract_command_paths("`~/.claude/skills/verify-skill/check.py` `${CLAUDE_SKILL_DIR}/scripts/missing.py`", skill_dir, repo_root)
+            self.assertEqual([paths[3].resolve(), (skill_dir / "scripts" / "missing.py").resolve()], standalone)
+            self.assertEqual(["Missing command path: ${CLAUDE_SKILL_DIR}/scripts/missing.py"], errors)
 
     def test_command_paths_preserve_explicit_relative_and_absolute_paths(self):
         with tempfile.TemporaryDirectory(prefix="command paths-", dir=self.cache) as temporary_directory:

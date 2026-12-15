@@ -12,7 +12,8 @@ class PromptContractTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.skill = (SKILL_ROOT / "SKILL.md").read_text(encoding="utf-8")
-        cls.metadata = (SKILL_ROOT / "agents" / "openai.yaml").read_text(encoding="utf-8")
+        # Claude Code reads discovery metadata from the SKILL.md frontmatter (no agents/openai.yaml).
+        cls.metadata = cls.skill.split("\n---\n", 1)[0]
         cls.code_reference = (SKILL_ROOT.parent / "code-skill" / "references" / "prompt-generation.md").read_text(encoding="utf-8")
 
     def test_trigger_and_optional_project_memory(self):
@@ -24,7 +25,7 @@ class PromptContractTests(unittest.TestCase):
             self.assertIn(concept, self.skill)
 
     def test_verification_is_proportional_and_in_active_task(self):
-        for concept in ("Verify within this active task", "semantic correctness", "simple value-only", "Read back", "Do not start the whole project", "Ending's memory branch", "no product verification or code repair", "one good sample does not prove stability"):
+        for concept in ("Verify within this active task", "semantic correctness", "simple value-only", "Read back", "Do not start the whole project", "inline closeout", "no product verification or code repair", "one good sample does not prove stability"):
             self.assertIn(concept, self.skill)
 
     def test_retired_route_and_ending_verifier_contracts_are_absent(self):
@@ -43,8 +44,9 @@ class PromptContractTests(unittest.TestCase):
             self.assertIn(concept, self.code_reference)
 
     def test_entry_and_metadata_are_compact_with_resolvable_links(self):
-        self.assertLess(len(self.skill.split()), 650)
-        self.assertLess(len(self.metadata), 750)
+        # Claude Code frontmatter carries when_to_use routing text; the budget applies to the body.
+        self.assertLess(len(self.skill.split("\n---\n", 1)[1].split()), 650)
+        self.assertLess(len(self.metadata), 1536)
         for target in re.findall(r"\[[^\]]+\]\(([^)]+)\)", self.skill):
             with self.subTest(target=target):
                 self.assertTrue((SKILL_ROOT / target.split("#", 1)[0]).exists())
@@ -104,7 +106,7 @@ class PromptContractTests(unittest.TestCase):
         policy = task_entry.split("## Complete action requests\n", 1)[1].split("\n## ", 1)[0]
         self.assertIn("After a failure, diagnose the cause, repair it within scope", policy)
         self.assertIn("State a blocker's exact cause and minimum external change needed", policy)
-        template = (SKILL_ROOT.parent / "task-analyze-skill/assets/global-agents-entry-rule.md").read_text(encoding="utf-8")
+        template = (SKILL_ROOT.parents[1] / "hooks" / "session_start.py").read_text(encoding="utf-8")
         self.assertIn("task-analyze-skill/SKILL.md#complete-action-requests", template)
         self.assertIn("observable acceptance criteria", template)
         self.assertIn("continue through verification and delivery while a viable authorized path remains", template)
@@ -127,11 +129,11 @@ class PromptContractTests(unittest.TestCase):
                 self.assertIn(concept.lower(), policy.lower())
 
     def test_skill_reporting_is_reachable_from_always_loaded_and_skill_entries(self):
-        for relative in ("workflow-skill/SKILL.md", "task-analyze-skill/assets/global-agents-entry-rule.md"):
+        for relative in ("workflow-skill/SKILL.md", "../hooks/session_start.py"):
             with self.subTest(relative=relative):
                 entry = (SKILL_ROOT.parent / relative).read_text(encoding="utf-8")
                 self.assertIn("task-analyze-skill/SKILL.md#mandatory-visible-skill-reporting", entry)
-        template = (SKILL_ROOT.parent / "task-analyze-skill/assets/global-agents-entry-rule.md").read_text(encoding="utf-8")
+        template = (SKILL_ROOT.parents[1] / "hooks" / "session_start.py").read_text(encoding="utf-8")
         for concept in ("final response", "exact Skill name", "step", "reason", "delegated", "Skills: none"):
             self.assertIn(concept.lower(), template.lower())
         self.assertNotIn("Every user-facing progress update must repeat", template)

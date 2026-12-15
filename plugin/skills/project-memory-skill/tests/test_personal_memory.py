@@ -27,9 +27,17 @@ def candidate(statement="Prefer compact layouts.", area="ui"):
 class PersonalMemoryTests(unittest.TestCase):
     def test_empty_candidates_are_a_noop(self):
         with tempfile.TemporaryDirectory() as temporary:
-            result = MEMORY.capture([], local_store=Path(temporary) / "pending.jsonl")
+            result = MEMORY.capture([], vault=Path(temporary))
             self.assertEqual(result, {"status": "no-candidates", "written": False, "candidates": 0})
-            self.assertFalse((Path(temporary) / "pending.jsonl").exists())
+            self.assertEqual(list(Path(temporary).iterdir()), [])
+
+    def test_client_local_queue_and_replay_are_absent(self):
+        self.assertFalse(hasattr(MEMORY, "DEFAULT_LOCAL_STORE"))
+        self.assertFalse(hasattr(MEMORY, "replay_pending"))
+        with self.assertRaises(TypeError):
+            MEMORY.capture([candidate()], local_store=Path("pending.jsonl"))
+        with mock.patch("sys.stderr"), self.assertRaises(SystemExit):
+            MEMORY.main(["replay"])
 
     def test_missing_vault_stays_pending_without_a_local_queue(self):
         with tempfile.TemporaryDirectory() as temporary:

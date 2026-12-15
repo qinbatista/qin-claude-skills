@@ -1,62 +1,52 @@
 ---
 name: verify-skill
-description: "Verify changed behavior or a consequential result in the active task. Choose the smallest real test or output check that demonstrates success."
+description: >-
+  Verify changed behavior or a consequential result by actually running it — choose the smallest real
+  test, automated regression check or output readback that proves success, and control delivery
+  quality. 实际执行验证、自动化测试、回归检查、交付质量控制。
+when_to_use: >-
+  After a code, config, data, install or UI change; before claiming something works; "test this",
+  "make sure it works", regression checks, release validation.
 ---
 
 # Verify
 
-Before verification writes, apply the [project Cache artifact policy](../workflow-skill/references/project-cache-artifact-policy.md). Put scratch and tool caches in the isolated run from the first write. Keep maintained tests with their source owner and check exact paths and the Git index before committing. Run disposable test commands in Workflow's [registered CLI working directory](../workflow-skill/references/project-cache-artifact-policy.md#disposable-cli-working-directory). Check that the run and its registration disappear on exit, including after a failed test.
+Keep scratch and tool caches in a registered project Cache run from the first write; run disposable test commands through Workflow's [disposable CLI directory](../workflow-skill/references/project-cache-artifact-policy.md#disposable-cli-working-directory) and confirm the run disappears on exit, including after a failure. Keep maintained tests with their source owner. When a check fails or cannot run, apply [Task Analyze's completion rule](../task-analyze-skill/SKILL.md#complete-action-requests).
 
-Verify in the active task. Use scoped Project Memory and skip absent records. Apply [Task Analyze's action completion rule](../task-analyze-skill/SKILL.md#complete-action-requests) when a check fails or cannot run.
+## Pick the level
 
-## Project testing Skill and test levels
+Select the smallest level that supports the claim:
 
-Before adding a maintained Python test or starting extended project testing, look for an applicable testing Skill in the declared project Skill owner and existing test owners. Read it if present. If absent, create `testing-skill` before adding maintained tests, under visible `skills/` for visible-source projects or the existing `.agents/skills` owner. Keep a current map of purpose, goal, level, relative script path, runner and file owner. Prefer its non-runtime `tests/` for new scripts. Map toolchain and release tests, including clean-clone tests, at their required paths as single copies.
+1. Focused function or syntax/code-error check. Consequential behavior still needs real evidence.
+2. The affected case in its actual runtime — **default**.
+3. All related code, when a structural change affects multiple paths.
+4. Full-system or release validation, only when requested or required by the release contract.
 
-Select the smallest level that supports the claim.
-
-1. Focused function or syntax/code-error check. Consequential behavior needs real evidence.
-2. Affected case in its actual runtime. Use by default.
-3. All related code when a structural change affects multiple paths.
-4. Full-system or release validation when explicitly requested or required by the release contract.
-
-Audit tests by purpose before adding coverage or widening a run. Update or combine useful cases and remove obsolete exact duplicates after updating references. Keep distinct compatibility and release coverage.
+Before adding a maintained Python test or starting extended project testing, look for the project's testing Skill (`.claude/skills/testing-skill`, `skills/testing-skill` or `.agents/skills/testing-skill`) and read it. If none exists, create `.claude/skills/testing-skill` (or the project's declared Skill owner) with a map of purpose, level, relative script path, runner and owner before adding maintained tests. Audit tests by purpose before widening a run; merge duplicates and keep distinct compatibility and release coverage.
 
 ## Choose evidence
 
-For large logs, use [Workflow's bounded reading](../workflow-skill/references/text-and-log-reading.md). Start at the latest page and trace observed identifiers to their cause.
+- **Simple edits:** read back the changed value and exercise the affected consumer when one exists.
+- **Logic or structure:** exercise the behavior and its consequential failure boundary with focused existing tests or a small isolated case.
+- **Data, scripts, APIs, installation:** a bounded real input, output readback or state query that proves the promised result.
+- **API, client, push/release:** workflow acceptance — contracts, job completion, save/reopen, artifact generation, downloads and valid bytes; decode images and check documents. Report quality as unassessed unless review was requested.
+- **UI/layout:** apply the [readable UI rules](../workflow-skill/references/readable-ui.md); inspect actual renders at desktop and narrow widths (or intended reading size for PDFs, reports, slides). Use the [UI problem index](references/ui-problem-index.md) and [visual rubric](references/visual-verification-rubric.md).
+- **Large logs:** [bounded reading](../workflow-skill/references/text-and-log-reading.md), starting at the latest page.
+- **Browser-based checks:** read and apply [Workflow's browser testing policy](../workflow-skill/SKILL.md#browser-testing).
+- **Device tests:** prefer an available authorized physical device. If none is available, run the supported tests in a compatible Android emulator or iOS Simulator without asking or waiting for a device. Label the runtime scope and distinguish real provider callbacks from fake, test-network and store evidence.
 
-- API, client and push/release tests default to workflow acceptance. Check contracts, job completion, save/reopen where applicable, artifact generation, downloads and valid bytes. Decode images and check document delivery, format and required files/pages. Keep intrinsic production checks and their actual statuses. Add quality, source fidelity or layout review only at the user's request. Otherwise report quality as unassessed and keep testing or delivery moving.
-- Simple code edits: read back the changed value and exercise the affected consumer when one exists.
-- Logic or structural changes: exercise the behavior and consequential failure boundary with focused existing tests or a small isolated case.
-- UI/layout creation, repair or requested visual review: apply the [shared readable UI rules](../workflow-skill/references/readable-ui.md). Inspect actual renders at desktop and narrow widths for web, or intended reading size for PDFs, reports and slides. Check containment, alignment, typography, density and existing interactions. Ordinary API/client/release workflow tests skip this visual-quality gate.
-- Data, scripts, APIs, and installation: use a bounded real input, output readback, or state query that proves the promised result.
-
-Use one real path through the affected behavior or actual output. Use syntax checks, mocks and smoke tests for diagnosis and keep claims within their evidence. Prefer existing runtimes and focused checks. Whole-application startup, full builds, exhaustive tests and external costs require user authorization. If broader verification needs authorization, complete the authorized implementation and available focused checks first, then state the specific evidence gap.
-
-For browser-based verification, read and apply [Workflow's browser testing policy](../workflow-skill/SKILL.md#browser-testing).
-
-When asked to demonstrate automatic task cleanup, use the [ordinary-task examples](references/task-cleanup-examples.md). They let an observer check a real result while its inputs are live and check what remains after the worker finishes.
-
-Use [portable, quiet execution](../code-skill/references/skill-platform-compatibility.md) for hidden subprocesses, native headless rendering and captured output. Preserve platform branches and report the ones actually tested.
+Syntax checks, mocks and smoke tests diagnose; keep claims within their evidence. Whole-application startup, full builds, exhaustive suites and external costs need user authorization. If broader verification needs authorization, complete the authorized implementation and available focused checks first, then state the specific evidence gap.
 
 ## Bind evidence to the actual target
 
-Choose an observation that would differ if the change were missing. For a service, identify the caller, workspace and version actually serving the request. For a routing rule, resolve a matching case and a neighboring case to their intended owners. Bind material evidence to the source revision or hash, served process or installed artifact, effective configuration, runtime/ABI and provider/environment. Keep secrets out of evidence and use existing reporting.
+Choose an observation that would differ if the change were missing. Identify the caller, workspace and version actually serving the request. For a routing rule, resolve a matching and a neighboring case to their owners. Bind material evidence to the source revision or hash, the served process or installed artifact, the effective configuration, the runtime and the environment. Report the actual surface (browser, desktop app, simulator, physical device, store package, provider backend). Verify each claimed stage at its owner; for remote side effects read the authoritative resulting state. Exercise failure and ordering boundaries that could invalidate the fix ([state and side effects](../code-skill/references/state-and-side-effects.md)). Keep secrets out of evidence.
 
-- Source review and hashes establish source evidence. Mocks and synthetic fixtures cover modeled contracts. Verify runtime claims through the affected consumer.
-- Report the actual surface, whether browser, desktop application, emulator, simulator, physical device, store package or provider backend. Run supported checks and state outstanding surfaces.
-- Verify each claimed stage at its owner, from build/export and installation through submission, backend completion and provider acceptance. For remote side effects, read authoritative resulting state after a callback or request.
-- Read effective configuration and delivered bytes through the final consumer. Bind any log, preview or receipt to the exact result.
-
-Exercise failure or ordering boundaries that could invalidate the fix under [state and side effects](../code-skill/references/state-and-side-effects.md). Report observed results and pending limits with current evidence.
+For an independent check in a clean context, delegate to the bundled `qin-verifier` subagent with the claim, the change and the acceptance criteria.
 
 ## Finish
 
-Map requirements to evidence first. Add cases only for an uncovered requirement or observed failure, and run moved tests from their final path. Turn recurring code or agent failure modes into automated tests, linters, or typed checks rather than new prose; empirical multi-replicate LLM ablations for agent-facing text follow [Optimization's blinded ablation workflow](../optimization-skill/references/agent-text-ablation.md) within external-cost authorization. Fix failures here and rerun only affected checks, such as a style check for a formatting-only fix. Stop when relevant checks and required visual review pass.
+Map each requirement to its evidence. Add cases only for an uncovered requirement or an observed failure, and run moved tests from their final path. Turn recurring code or agent failure modes into automated tests, linters or typed checks rather than new prose; empirical multi-replicate LLM ablations for agent-facing text follow [Optimization's blinded ablation workflow](../optimization-skill/references/agent-text-ablation.md). Fix failures here and rerun only the affected checks.
 
-Read back final bytes and references in their durable owner. Never promote verification videos, gameplay recordings, frame dumps, comparison GIFs, or disposable screenshots into Git-tracked `Documentation/`, `Documentation/GameplayReview/`, `Delivery/`, or `Outputs/` directories; keep review media strictly in ignored `Cache/temp-<task>/` and audit staged paths with `task_cache_cleanup.py audit-staged` before committing. Apply [the unit cleanup plan](../workflow-skill/references/project-cache-artifact-policy.md#plan-before-producing-files) after each reported result, closing unused owned surfaces and deleting disposable verification files and intermediates (never self-assigning `retained` or `user-hold` merely because media was linked in chat). Preserve only exact necessary inputs or explicit holds. For a pause or failure, keep minimum recovery state and release independent scratch under the [resource lifecycle](../workflow-skill/references/task-resource-lifecycle.md). Report counts, failures, skips, cleanup and limits concisely.
+Read back final bytes and references in their durable owner. Never promote verification videos, recordings, frame dumps, comparison GIFs or disposable screenshots into tracked `Documentation/`, `Delivery/` or `Outputs/` folders; keep review media in the task Cache and run `task_cache_cleanup.py audit-staged` before committing. After reporting each result, apply the [unit cleanup plan](../workflow-skill/references/project-cache-artifact-policy.md#plan-before-producing-files). Report counts, failures, skips, cleanup and limits concisely.
 
-Finish verification and code repair in the active task. Follow [Project Memory's inline closeout](../project-memory-skill/SKILL.md#inline-guidance-memory-and-resource-closure) and [Workflow's resource audit](../workflow-skill/references/ending-resource-audit.md). Preserve active and user review/reuse resources. For historical Ending commands, see [Ending migration](references/ending-lifecycle.md).
-
-The optional `scripts/task_verification.py` helper selects bounded verification scope. Report helpers remain available for explicitly requested visual/PDF reports.
+Helpers: `scripts/task_verification.py` selects a bounded verification scope; `scripts/generate_test_pdf_report.py` and `scripts/render_example_card_image.py` produce reports only when a visual/PDF report is requested. [Report manifest](references/report-manifest.md) · [Task cleanup examples](references/task-cleanup-examples.md) for demonstrating automatic cleanup.

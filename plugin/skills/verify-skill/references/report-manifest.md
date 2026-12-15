@@ -82,6 +82,8 @@ Recommended categories:
 - `document`
 - `mixed`
 
+<a id="request_summary"></a>
+
 ## `request_summary`
 
 Use this when the user asked for a concrete edit, fix, or expected result and you want that target visible near the top of the report.
@@ -135,6 +137,8 @@ Tall top-level evidence images are rendered as full-width readable slices so a l
 
 Use `fit_mode: "contain"` or `preserve_full_image: true` for product, garment, generated asset, before/after, and document-page evidence where the complete object must remain visible on one page. Leave these fields unset for long screenshots or log images that should be split into readable continuation slices.
 
+<a id="layout_style"></a>
+
 ## `layout_style`
 
 Use `layout_style` as a planning hint for the report shape. It does not mean every report must use the same renderer.
@@ -163,6 +167,8 @@ Optional page planning fields:
   ]
 }
 ```
+
+<a id="test_cases"></a>
 
 ## `test_cases`
 

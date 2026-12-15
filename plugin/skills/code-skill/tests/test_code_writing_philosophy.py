@@ -11,7 +11,7 @@ SKILL_ROOT = Path(__file__).resolve().parents[1]
 class CodeWritingPhilosophyTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.documents = {path.relative_to(SKILL_ROOT).as_posix(): path.read_text(encoding="utf-8") for path in [SKILL_ROOT / "SKILL.md", *sorted((SKILL_ROOT / "references").glob("*.md")), SKILL_ROOT / "agents" / "openai.yaml"]}
+        cls.documents = {path.relative_to(SKILL_ROOT).as_posix(): path.read_text(encoding="utf-8") for path in [SKILL_ROOT / "SKILL.md", *sorted((SKILL_ROOT / "references").glob("*.md"))]}
 
     def assert_concepts(self, relative_path, concepts):
         document = self.documents[relative_path].casefold()
@@ -23,7 +23,7 @@ class CodeWritingPhilosophyTests(unittest.TestCase):
         self.assert_concepts("SKILL.md", ["implementation steps before detailed execution", "every local code change", "including tests, scripts and temporary code", "project AI-index startup gate", "project/module/file/symbol selectors", "missing memory is a normal skip", "fresh source and current user instructions take precedence", "Running an unchanged command", "exact read-only lookup"])
 
     def test_checking_stays_in_task_and_memory_closeout_is_separate(self):
-        self.assert_concepts("SKILL.md", ["verify changed code in this active task", "real readback or behavior check", "Ending's memory branch", "does not verify or repair", "Do not start the whole project", "unless the user requests it", "remaining limitations"])
+        self.assert_concepts("SKILL.md", ["verify changed code in this active task", "real readback or behavior check", "Project Memory's inline closeout", "does not verify or repair", "Do not start the whole project", "unless the user requests it", "remaining limitations"])
 
     def test_instructions_no_longer_require_route_or_ending_ritual(self):
         retired = ("Code Gate", "CODE READY", "Spark-xhigh", "ENDING_CHECK_WORKER", "LOCKED_ROUTE_NODE", "detached Ending", "exactly one producer-side Quick Check", "independent Ending PASS")
