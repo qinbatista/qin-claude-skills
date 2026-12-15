@@ -1,0 +1,7 @@
+{
+  "repository": "https://github.com/qinbatista/qin-llm-wiki",
+  "verified_version": "1.3.1",
+  "verified_commit": "1d5c516",
+  "verified_on": "2026-12-14",
+  "policy": "qin-llm-wiki is one shared memory infrastructure for every AI client. This pack never forks or vendors it. When qin-llm-wiki changes, update it at its source and update this pack in the same change (docs/UPGRADE.md#follow-qin-llm-wiki)."
+}
