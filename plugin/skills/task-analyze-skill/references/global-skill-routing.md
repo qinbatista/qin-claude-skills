@@ -1,0 +1,32 @@
+# Qin global Skill routing
+
+Apply the current project's startup and source-owner rules first. Select by the requested work and actual project context. Open the matched installed `SKILL.md` before the corresponding work, including when the user does not name a Skill. A Skill name or description alone does not load its workflow.
+
+Follow the links relative to this guide so the Skills come from the same installation. For explicit invocation, use the name Codex lists, such as `$code-skill` for the grouped install or `$qin-codex-skills:code-skill` for the plugin. If an optional pack is absent, report that entry as unavailable and use the applicable project workflow.
+
+| Work | Required entry |
+| --- | --- |
+| Start, scope, resume or close project work | [Task Analyze](../SKILL.md) |
+| Coordinate work, Git delivery, waits and task resources from acquisition to cleanup | [Workflow](../../workflow-skill/SKILL.md) |
+| Write, refactor, repair or review code and run language-neutral or Python checks | [Code](../../code-skill/SKILL.md) |
+| Create, edit or test reusable prompts and durable AI instructions | [Prompt](../../prompt-skill/SKILL.md) |
+| Select evidence or verify changed behavior and consequential outputs | [Verify](../../verify-skill/SKILL.md) |
+| Plan repeatable local work, optimize code or workflows, or audit and ablate unstructured agent-facing text | [Optimization](../../optimization-skill/SKILL.md) |
+| Recall or maintain project knowledge in Obsidian | [Project Memory](../../project-memory-skill/SKILL.md) |
+| Maintain Skills, installations and project AI indexes | [Skill Management](../../management-skill/SKILL.md) |
+
+For language, platform or feature-specific work, also match the descriptions of other installed Skills. When a matching pack supplies its own `*/references/global-skill-routing.md`, read it and open the entries it selects. Otherwise open the matching Skill directly. Code supplies the shared writing rules and Verify the evidence standards.
+
+## Require routing across projects
+
+The example below assumes the grouped user installation. For a plugin-only setup, replace the instruction to read the fixed path with an instruction to open the routing guide linked from the installed `$qin-codex-skills:task-analyze-skill`.
+
+Set `developer_instructions` in the Codex user `config.toml` under `CODEX_HOME` (default `~/.codex`). Append the paragraph to the existing value when that key is already present. [Codex configuration reference](https://learn.chatgpt.com/docs/config-file/config-reference)
+
+```toml
+developer_instructions = """
+For tasks involving Qin's project workflow, code, prompts, verification, optimization, project memory, Skill management or another installed Qin Skill, follow the applicable project's startup and source-owner rules. Read ~/.agents/skills/qin-codex-skills/task-analyze-skill/references/global-skill-routing.md and open every matching installed SKILL.md before the corresponding work, even if the user does not name a Skill.
+"""
+```
+
+Verify in a fresh session with an ordinary task and check that it opens the installed Skill. Remove the routing paragraph from the user setting when uninstalling the pack.
