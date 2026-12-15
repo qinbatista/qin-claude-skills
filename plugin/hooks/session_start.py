@@ -11,6 +11,8 @@ from pathlib import Path
 
 IDLE_SECONDS = 24 * 3600
 MAX_RUNS = 200
+# Workflow's shared run registry lives beside the runs; it is not a task run.
+NOT_RUNS = {"temp-task-cache-registry"}
 PLUGIN_ROOT = Path(__file__).resolve().parent.parent
 
 RULES = """Qin Claude Skills {version} (plugin qin-claude-skills) standing rules:
@@ -71,6 +73,8 @@ def cache_signal(root):
         for count, run in enumerate(sorted(cache.glob("temp-*"))):
             if count >= MAX_RUNS:
                 break
+            if run.name in NOT_RUNS:
+                continue
             if run.is_dir() and not run.is_symlink() and now - newest_mtime(run) > IDLE_SECONDS:
                 idle += 1
     except OSError:

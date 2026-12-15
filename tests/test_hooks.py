@@ -42,6 +42,9 @@ class SessionStartHookTests(unittest.TestCase):
             old = time.time() - 3 * 24 * 3600
             os.utime(stale, (old, old))
             (root / "Cache" / "temp-fresh-run").mkdir()
+            registry = root / "Cache" / "temp-task-cache-registry"
+            registry.mkdir()
+            os.utime(registry, (old, old))
             context = json.loads(run_hook(root)[0].stdout)["hookSpecificOutput"]["additionalContext"]
         self.assertIn("skills/ai-index/SKILL.md", context)
         self.assertIn("1 task Cache run(s)", context)
