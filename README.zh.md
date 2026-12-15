@@ -25,6 +25,18 @@ python3 -B tools/install.py
 
 安装器把 `plugin/` 复制到 `~/.claude/skills/qin-claude-skills/`（若设置了 `$CLAUDE_CONFIG_DIR` 则在其下）。下一个会话起（或执行 `/reload-plugins` 后），Claude Code 会在所有项目中以插件 `qin-claude-skills@skills-dir` 加载它。安装记录和备份放在 `~/.claude/qin-skill-packs/`；安装器不会覆盖非自己安装的目录，会报告重名 Skill，不修改 `settings.json`、`CLAUDE.md` 或任何 Codex 目录。
 
+### 从 GitHub 安装
+
+不需要本地仓库，Claude Code 可以直接从本仓库安装：
+
+```bash
+claude plugin marketplace add qinbatista/qin-claude-skills
+claude plugin install qin-claude-skills@qin-claude-skills
+```
+
+更新：先 `claude plugin marketplace update qin-claude-skills`，再 `claude plugin update qin-claude-skills@qin-claude-skills`。
+同一台电脑只用一种方式安装：GitHub 安装和 `tools/install.py` 安装同时存在会让 Skill 加载两次，`tools/status.py` 会报告冲突。
+
 | 操作 | 命令 |
 | --- | --- |
 | 从本仓库更新 | `python3 -B tools/update.py`（`--pull` 先快进拉取本仓库） |

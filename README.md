@@ -31,6 +31,19 @@ The installer copies `plugin/` to `~/.claude/skills/qin-claude-skills/` (or unde
 and backups to `~/.claude/qin-skill-packs/`, refuses to overwrite a folder it does not own, and
 reports duplicate Skills. It never edits `settings.json`, `CLAUDE.md` or any Codex directory.
 
+### Install from GitHub
+
+Without a local checkout, Claude Code can install the pack straight from this repository:
+
+```bash
+claude plugin marketplace add qinbatista/qin-claude-skills
+claude plugin install qin-claude-skills@qin-claude-skills
+```
+
+Update with `claude plugin marketplace update qin-claude-skills` followed by `claude plugin update qin-claude-skills@qin-claude-skills`.
+Use one method per machine: a GitHub install and a `tools/install.py` install of the same pack would
+load its Skills twice, and `tools/status.py` reports that as a conflict.
+
 | Task | Command |
 | --- | --- |
 | Update from this checkout | `python3 -B tools/update.py` (`--pull` fast-forwards the checkout first) |
