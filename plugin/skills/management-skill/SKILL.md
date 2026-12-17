@@ -60,7 +60,9 @@ Changes take effect in new sessions (or `/reload-plugins`). Receipts and backups
 
 ## Upgrade for a new Claude Code version
 
-When asked to "update Claude Skills", follow [the upgrade procedure](references/claude-skills-upgrade.md): check the installed Claude Code version, read the current official docs and changelog, compare capabilities with each pack's `docs/COMPATIBILITY.md`, adapt Skills, retire obsolete mechanisms, keep still-valid engineering rules, update tests and docs, run regression, then bump the version and CHANGELOG. Never pull from the Codex packs unless the user explicitly asks for a Codex comparison; then do a selective diff-and-port.
+When asked to "update Claude Skills", follow [the upgrade procedure](references/claude-skills-upgrade.md): check the installed Claude Code version, read the current official docs and changelog, compare capabilities with each pack's `docs/COMPATIBILITY.md`, adapt Skills, retire obsolete mechanisms, keep still-valid engineering rules, update tests and docs, run regression, then record it in the CHANGELOG.
+
+The general pack keeps the ideas and the version of its Codex edition automatically: the first session of each day checks the Codex repository, verifies the merged result and installs it. When a session receives an open port, finish it as its `PORT.md` says. Check or run it with `python3 -B <source>/tools/codex_align.py status|run`.
 
 ## Release
 

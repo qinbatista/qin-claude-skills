@@ -1,0 +1,31 @@
+{
+  "repository": "https://github.com/qinbatista/qin-codex-skills.git",
+  "branch": "master",
+  "manifest": "plugins/qin-codex-skills/plugin.json",
+  "commit": "6e0688bc01d8308542101375a74ce0c694cf1000",
+  "version": "1.0.1",
+  "renamed": {
+    ".agents/skills/testing-skill/references/codex-python-writing.md": ".claude/skills/testing-skill/references/python-writing.md"
+  },
+  "codex_only": [
+    "*/agents/openai.yaml",
+    "task-analyze-skill/.gitignore",
+    "management-skill/assets/readme/*",
+    "management-skill/scripts/codex_sqlite.py",
+    "management-skill/scripts/manage_auth_profiles.py",
+    "management-skill/scripts/show_all_auth_status.py",
+    "management-skill/tests/test_manage_auth_profiles.py",
+    "management-skill/tests/test_repair_user_skill_root.py",
+    "management-skill/tests/test_sync_global_skills_readme.py",
+    "project-memory-skill/scripts/ending_conversation.py",
+    "project-memory-skill/scripts/ending_memory_launch.py",
+    "project-memory-skill/tests/test_ending_conversation.py",
+    "project-memory-skill/tests/test_ending_memory_launch.py"
+  ],
+  "counterparts": {
+    "management-skill/scripts/install_skill_pack.py": "tools/packlib.py",
+    "management-skill/scripts/sync_global_skills.py": "tools/packlib.py",
+    "management-skill/scripts/repair_user_skill_root.py": "plugin/skills/management-skill/scripts/skill_root_doctor.py",
+    "task-analyze-skill/assets/global-agents-entry-rule.md": "plugin/hooks/session_start.py"
+  }
+}

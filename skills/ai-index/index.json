@@ -711,6 +711,20 @@
           ]
         },
         {
+          "id": "codex-alignment",
+          "file": "tools/codex_align.py",
+          "symbol": "align",
+          "anchor": "def align():",
+          "summary": "Fetch the published Codex commit, merge its changes in a worktree, verify, then land and install or open a port.",
+          "related": [
+            {
+              "module": "testing-release",
+              "target": "codex-alignment-test",
+              "reason": "Runs the installed hook against throwaway Codex and pack repositories."
+            }
+          ]
+        },
+        {
           "id": "hook-index-signal",
           "file": "plugin/hooks/session_start.py",
           "symbol": "index_signal",
@@ -755,6 +769,13 @@
           "symbol": "InstallerTests.test_refuses_unowned_target_and_duplicates",
           "anchor": "def test_refuses_unowned_target_and_duplicates(self):",
           "summary": "Refuse an unowned target and duplicate Skill installations unless explicitly adopted or forced."
+        },
+        {
+          "id": "codex-alignment-test",
+          "file": "tests/test_codex_align.py",
+          "symbol": "CodexAlignTests.test_first_session_of_the_day_installs_the_codex_release",
+          "anchor": "def test_first_session_of_the_day_installs_the_codex_release(self):",
+          "summary": "First session of the day merges, verifies and installs a Codex release once and stays silent afterwards."
         },
         {
           "id": "hook-index-test",

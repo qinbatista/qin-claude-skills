@@ -39,4 +39,4 @@ This page adds what is specific to this repository.
 2. Run `python3 -B tools/verify.py`.
 3. `python3 -B tools/update.py` to install, then test in a new session: the manual
    invocation `/qin-claude-skills:<skill>` and one natural-language request.
-4. Add a CHANGELOG line under the next version; commit locally.
+4. Add a CHANGELOG line under the top entry; commit locally.

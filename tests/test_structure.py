@@ -17,6 +17,13 @@ class StructureTests(unittest.TestCase):
         self.assertIsNotNone(top, "CHANGELOG.md needs a '## <version>' entry")
         self.assertEqual(top.group(1), data["version"], "top CHANGELOG entry must match plugin.json version")
 
+    def test_version_equals_the_aligned_codex_version(self):
+        pin = json.loads((REPO / "tools" / "codex-upstream.json").read_text(encoding="utf-8"))
+        self.assertEqual(manifest()["version"], pin["version"])
+        self.assertRegex(pin["commit"], r"^[0-9a-f]{40}$")
+        for path in [*pin["counterparts"].values(), *pin["renamed"].values()]:
+            self.assertTrue((REPO / path).is_file(), path)
+
     def test_every_skill_has_valid_frontmatter(self):
         names = []
         for directory in skill_dirs():
@@ -43,7 +50,8 @@ class StructureTests(unittest.TestCase):
                 for hook in group["hooks"]:
                     self.assertEqual(hook["type"], "command")
                     self.assertIn("${CLAUDE_PLUGIN_ROOT}", hook["command"])
-                    self.assertLessEqual(hook.get("timeout", 60), 30, "session hooks must stay fast")
+                    if not hook.get("async"):
+                        self.assertLessEqual(hook.get("timeout", 60), 30, "session hooks must stay fast")
         for agent in sorted((PLUGIN / "agents").glob("*.md")):
             fields, body = frontmatter(agent)
             self.assertEqual(fields.get("name"), agent.stem)

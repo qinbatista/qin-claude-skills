@@ -1,7 +1,7 @@
 # Contributing and maintenance
 
-This repository is maintained locally by its owner. There is no remote yet; push or open a
-pull request only when the owner asks.
+This repository is maintained locally by its owner. Push or open a pull request only when the
+owner asks.
 
 ## Everyday change
 
@@ -15,8 +15,9 @@ pull request only when the owner asks.
 
 ## Release
 
-1. Bump `plugin/.claude-plugin/plugin.json` (rules in [COMPATIBILITY.md](docs/COMPATIBILITY.md#version-policy)).
-2. Turn the top CHANGELOG section into `## <version> - <date>`.
+1. The [daily alignment](docs/CODEX_PARITY.md#daily-alignment) sets the version and the top CHANGELOG entry.
+   Never bump the version by hand ([version policy](docs/COMPATIBILITY.md#version-policy)).
+2. Add Claude-only changes to the top CHANGELOG entry.
 3. `python3 -B tools/verify.py` and a fresh-session smoke test.
 4. Commit, then tag `qin-claude-skills--v<version>` (`claude plugin tag plugin` creates the same form).
 
@@ -29,5 +30,5 @@ pull request only when the owner asks.
 
 ## Claude Code upgrades
 
-Follow [docs/UPGRADE.md](docs/UPGRADE.md). The Codex edition is not an upstream: compare with it
-only on the owner's explicit request ([docs/CODEX_PARITY.md](docs/CODEX_PARITY.md)).
+Follow [docs/UPGRADE.md](docs/UPGRADE.md). It adapts the pack to Claude Code and is separate from
+the alignment with the Codex edition.

@@ -1,7 +1,33 @@
 # Parity with the Codex edition
 
-Baseline: `qin-codex-skills@6e0688b`. This table records how each Codex capability maps to this
-edition. It is a reference for deliberate, owner-requested comparisons only; there is no sync.
+Both editions carry the same ideas and the same version. `tools/codex-upstream.json` names the Codex
+commit this pack matches. The tables below record how each Codex capability maps to this edition.
+
+## Daily alignment
+
+The SessionStart hook runs `tools/codex_align.py session` in the background, in every project. The first
+session of each local day does the check. Later sessions exit at once.
+
+1. Fetch the published Codex `master` into a private mirror in `~/.claude/qin-skill-packs/codex-align/`.
+2. For a new commit, create a Git worktree of this repository and merge every changed Skill file, reference,
+   script and test three ways: the last matched Codex commit, this pack, the new Codex commit.
+3. Set the Codex version, add its commit subjects to the CHANGELOG and move the pin.
+4. Run `tools/verify.py` in the worktree. Only then commit, fast-forward `main` and install. New sessions
+   load the result.
+
+When a change touches text this edition words differently, or verification fails, `main` and the installed
+pack stay as they are. The session receives `PORT.md` with the open files and the Codex diff, finishes the
+port with a background agent and runs `codex_align.py finish`, which applies the same verification. An
+offline attempt or uncommitted work in this checkout is retried by the next session.
+
+`codex-upstream.json` also lists `codex_only` files without a Claude use, `renamed` files, and
+`counterparts`: Codex files whose ideas live in a different Claude file and need a port when they change.
+Each edition owns its README, root guidance, AI index and release workflow. Nothing is pushed.
+
+```text
+python3 -B tools/codex_align.py status   # versions on both sides and the last result
+python3 -B tools/codex_align.py run      # check now
+```
 
 ## Skills
 

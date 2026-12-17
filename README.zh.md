@@ -65,5 +65,5 @@ qin-llm-wiki 本身没有 Claude 版本，所有 AI 客户端共用同一个 [qi
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)：目录结构与移植约定
 - [docs/AUTHORING.md](docs/AUTHORING.md)：Skill 开发规范
 - [docs/UPGRADE.md](docs/UPGRADE.md)：适配新版 Claude Code
-- [docs/CODEX_PARITY.md](docs/CODEX_PARITY.md)：与 Codex 版的对应关系
+- [docs/CODEX_PARITY.md](docs/CODEX_PARITY.md)：每天首次启动时与 Codex 版自动对齐，以及两版的对应关系
 - [CONTRIBUTING.md](CONTRIBUTING.md)、[CHANGELOG.md](CHANGELOG.md)

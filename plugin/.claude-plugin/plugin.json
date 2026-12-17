@@ -1,7 +1,7 @@
 {
   "$schema": "https://anthropic.com/claude-code/plugin.schema.json",
   "name": "qin-claude-skills",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Qin's general engineering Skills for Claude Code: task analysis, workflow and Git, code, prompts, verification, optimization, shared Obsidian project memory, and Skill management.",
   "author": { "name": "Qin" },
   "keywords": ["workflow", "code-review", "verification", "project-memory", "obsidian", "skills"]

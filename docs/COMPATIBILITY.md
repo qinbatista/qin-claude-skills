@@ -22,6 +22,7 @@ Each row is something a Claude Code release could change. Re-check every row dur
 | Skill body loaded only on invocation; listing budget about 1% of context | Low always-on cost | `claude plugin details` projected cost |
 | `${CLAUDE_SKILL_DIR}` substitution in Skill bodies | Script paths independent of install location | Fresh-session invocation runs a script |
 | Plugin `hooks/hooks.json`, `SessionStart` matchers `startup|resume|clear|compact`, `hookSpecificOutput.additionalContext` | Short Qin operating rules and housekeeping signals | `tests/test_hooks.py`, `tools/verify.py --installed` |
+| `async: true` command hooks, `additionalContext` delivered on the next turn | Daily Codex alignment without delaying the session | `tests/test_codex_align.py`, fresh session |
 | `${CLAUDE_PLUGIN_ROOT}` in hook commands | Hook script path | Installed hook smoke test |
 | Plugin subagents in `agents/*.md` (`name`, `description`, `tools`, `model`) | `qin-verifier` independent review | `claude plugin details` inventory |
 | `CLAUDE_CONFIG_DIR` | Isolated installs for tests; Claude home resolution | `tests/test_installer.py` |
@@ -45,12 +46,9 @@ always-on cost or change user-owned configuration without a demonstrated need.
 
 ## Version policy
 
-Semantic versioning on `plugin/.claude-plugin/plugin.json`:
+`plugin/.claude-plugin/plugin.json` always carries the version of the Codex release this pack is
+[aligned with](CODEX_PARITY.md#daily-alignment), recorded in `tools/codex-upstream.json`. Claude-only
+changes keep that version and are listed under the top CHANGELOG entry. Receipts identify the exact
+build by commit and digest.
 
-- **Major**: a Skill is renamed or removed, a script's command-line interface changes
-  incompatibly, or a shared on-disk format changes.
-- **Minor**: new Skill, reference, script, hook signal or agent; a new Claude Code feature
-  adopted.
-- **Patch**: wording, fixes, tests.
-
-The top entry of `CHANGELOG.md` must equal the manifest version (`tests/test_structure.py`).
+The manifest, the pin and the top entry of `CHANGELOG.md` must agree (`tests/test_structure.py`).

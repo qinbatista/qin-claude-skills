@@ -1,5 +1,5 @@
 {
-  "description": "Qin general pack: compact standing rules plus project housekeeping signals at session start. Prints only a few lines; silent about the project when there is nothing to report.",
+  "description": "Qin general pack: compact standing rules plus project housekeeping signals at session start, and one background alignment with the Codex edition per day. Silent about the project and the alignment when there is nothing to report.",
   "hooks": {
     "SessionStart": [
       {
@@ -9,6 +9,17 @@
             "type": "command",
             "command": "python3 -B \"${CLAUDE_PLUGIN_ROOT}/hooks/session_start.py\"",
             "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "startup|resume",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -B \"${CLAUDE_PLUGIN_ROOT}/hooks/codex_align.py\"",
+            "async": true,
+            "timeout": 3600
           }
         ]
       }

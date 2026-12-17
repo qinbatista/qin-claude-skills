@@ -26,8 +26,8 @@ For each dependency in `COMPATIBILITY.md` and each new capability: keep, adapt, 
 
 ## 5. Record
 
-- Bump `plugin/.claude-plugin/plugin.json` version (semver: breaking routing or interface change = major, new capability = minor, fixes = patch).
-- Add a CHANGELOG entry: Claude Code version verified, adopted/retired features, behavior changes, test results.
+- Follow the pack's version policy in `docs/COMPATIBILITY.md`. The general pack always keeps the version of the Codex release it is aligned with.
+- Add to the CHANGELOG: Claude Code version verified, adopted/retired features, behavior changes, test results.
 - Update `docs/COMPATIBILITY.md` (last-verified version and feature table).
 
-Never synchronize from the Codex packs as part of an upgrade. A Codex comparison happens only when the user explicitly asks; then diff the named Codex revision against `docs/CODEX_PARITY.md`, port selected changes deliberately, and record them in the CHANGELOG.
+A Claude Code upgrade does not bring in Codex changes. The general pack receives them through its own daily alignment, described in its `docs/CODEX_PARITY.md`.

@@ -81,5 +81,5 @@ see [docs/UPGRADE.md](docs/UPGRADE.md#follow-qin-llm-wiki).
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): layout and porting conventions
 - [docs/AUTHORING.md](docs/AUTHORING.md): Skill development guidelines
 - [docs/UPGRADE.md](docs/UPGRADE.md): adapting to a new Claude Code release
-- [docs/CODEX_PARITY.md](docs/CODEX_PARITY.md): mapping from the Codex edition
+- [docs/CODEX_PARITY.md](docs/CODEX_PARITY.md): daily alignment with the Codex edition and the mapping between them
 - [CONTRIBUTING.md](CONTRIBUTING.md), [CHANGELOG.md](CHANGELOG.md)

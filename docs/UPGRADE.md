@@ -19,8 +19,8 @@ This page is the maintainer checklist for one upgrade of this repository.
 8. Install with `python3 -B tools/update.py`, run `python3 -B tools/verify.py --installed`
    and a fresh-session smoke test: one manual invocation and one natural-language trigger
    per changed Skill.
-9. Bump the version, add the CHANGELOG entry (Claude Code version verified, adopted and
-   retired features, test results) and update COMPATIBILITY.md.
+9. Add the change to the top CHANGELOG entry (Claude Code version verified, adopted and
+   retired features, test results) and update COMPATIBILITY.md. The version follows Codex.
 10. Commit locally. Push only when the owner asks.
 
 ## Follow qin-llm-wiki
@@ -43,5 +43,5 @@ Every upgrade, and whenever qin-llm-wiki changes, update both together:
 4. Adapt `project-memory-skill` in the same change if the vault contract moved, then update the
    pin, CHANGELOG and the interop note in COMPATIBILITY.md.
 
-The Codex edition is never a source for an upgrade. Compare against it only when the owner
-explicitly asks; see [CODEX_PARITY.md](CODEX_PARITY.md).
+The Codex edition is not a source for a Claude Code upgrade. Its releases arrive through the
+[daily alignment](CODEX_PARITY.md#daily-alignment).

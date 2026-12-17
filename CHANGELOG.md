@@ -1,7 +1,14 @@
 # Changelog
 
-All notable changes to this pack. Versions follow [semantic versioning](docs/COMPATIBILITY.md#version-policy);
+All notable changes to this pack. Versions equal the [aligned Codex release](docs/COMPATIBILITY.md#version-policy);
 the top entry always equals `plugin/.claude-plugin/plugin.json`.
+
+## 1.0.1 - 2026-12-17
+
+Takes over the version of the Codex release this pack was ported from, `qin-codex-skills@6e0688b`.
+
+### Added
+- Daily alignment with the Codex edition: `tools/codex_align.py`, started in the background by the first session of each day in any project. It keeps the same ideas and the same version and verifies a release before installing it.
 
 ## 1.0.0 - 2026-12-14
 

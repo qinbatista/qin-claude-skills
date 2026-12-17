@@ -1,8 +1,9 @@
 # Architecture and porting conventions
 
 This repository is the Claude Code edition of Qin's general Skill pack. It started from
-`qin-codex-skills@6e0688b` (see the first commit) and is now maintained independently.
-Nothing here reads, links to, or synchronizes with the Codex edition.
+`qin-codex-skills@6e0688b` (see the first commit) and follows every later Codex release through
+`tools/codex_align.py` ([daily alignment](CODEX_PARITY.md#daily-alignment)). Only that repository
+tool reads the Codex edition, from its Git repository. The installed payload never does.
 
 ## Layout
 
@@ -11,12 +12,13 @@ plugin/                          Install payload (a Claude Code plugin)
   .claude-plugin/plugin.json     Name, version (single source of truth), description
   skills/<skill>/SKILL.md        Eight Skills, each with references/, scripts/, assets/
   skills/<skill>/tests/          Unit tests for that Skill's scripts (not installed)
-  hooks/hooks.json               SessionStart hook (silent unless it finds work)
-  hooks/session_start.py
+  hooks/hooks.json               SessionStart hooks (silent unless they find work)
+  hooks/session_start.py         Standing rules and project signals
+  hooks/codex_align.py           Starts the checkout's daily Codex alignment in the background
   agents/*.md                    Plugin subagents
 .claude-plugin/marketplace.json  Optional marketplace entry for future Git distribution
 .claude/skills/testing-skill/    Project Skill: test map for maintaining this repository
-tools/                           Installer, updater, uninstaller, verifier (not installed)
+tools/                           Installer, updater, uninstaller, verifier, Codex alignment (not installed)
 tests/                           Pack-level regression tests (not installed)
 docs/                            Architecture, compatibility, authoring, upgrade, parity
 ```

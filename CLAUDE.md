@@ -2,9 +2,10 @@
 
 This repository owns the Claude Code edition of Qin's eight general Skills (Task Analyze,
 Workflow, Code, Verify, Prompt, Optimization, Project Memory, Management), packaged as one
-plugin in `plugin/`. It is maintained independently of the Codex edition: never read from,
-write to, link to or sync with `~/.agents/skills/` or `~/.codex/`. Layout and conventions:
-[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+plugin in `plugin/`. It carries the same ideas and the same version as the Codex edition,
+`qin-codex-skills`, and [follows its releases every day](docs/CODEX_PARITY.md#daily-alignment).
+The installed payload stays independent: never read from, write to or link to `~/.agents/skills/`
+or `~/.codex/`. Layout and conventions: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 - Read the [project AI index](skills/ai-index/SKILL.md) at task start and finish; update the
   affected route when a change moves ownership, files or tests.
@@ -18,5 +19,7 @@ write to, link to or sync with `~/.agents/skills/` or `~/.codex/`. Layout and co
 - Before delivery: `python3 -B tools/verify.py` passes, the test registry is current, the
   CHANGELOG has the change, and installed state is reported accurately
   (`tools/verify.py --installed` after installing).
-- Commit locally with the Skill, problem and verification in the message. There is no remote;
-  create one or push only on the owner's explicit request.
+- The version always equals the aligned Codex version. Record a Claude-only change under the top
+  CHANGELOG entry without changing the version.
+- Commit locally with the Skill, problem and verification in the message, and leave `main` clean:
+  the daily alignment waits for uncommitted work. Push only on the owner's explicit request.
