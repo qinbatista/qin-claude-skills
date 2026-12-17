@@ -48,8 +48,10 @@ class CodexAlignTests(unittest.TestCase):
         self.repo.mkdir()
         write(self.repo, {
             "tools/codex-upstream.json": json.dumps(pin), ".gitignore": "__pycache__/\n",
-            "tools/verify.py": "import sys\nfrom pathlib import Path\n"
-                               "sys.exit('FAIL broken' if 'BROKEN' in Path('plugin/skills/demo-skill/SKILL.md').read_text() else 0)\n",
+            # Like the real suites, this refuses to run inside the Claude home.
+            "tools/verify.py": "import os, sys\nfrom pathlib import Path\n"
+                               "inside = Path(os.environ['CLAUDE_CONFIG_DIR']) in Path.cwd().parents\n"
+                               "sys.exit('FAIL broken' if inside or 'BROKEN' in Path('plugin/skills/demo-skill/SKILL.md').read_text() else 0)\n",
             "plugin/.claude-plugin/plugin.json": json.dumps({"name": PACK, "version": "0.9.0"}),
             "plugin/skills/" + SKILL: "# Demo\n\nClaude only.\n" + LINES, "plugin/skills/" + GUIDE: "Guide.\n",
             ".claude/skills/testing-skill/references/test-registry.json": self.registry("old", prefix="plugin/skills/"),
@@ -140,12 +142,13 @@ class CodexAlignTests(unittest.TestCase):
         refused = self.tool("finish")
         self.assertEqual(refused.returncode, 1)
         self.assertIn("conflict markers", refused.stdout)
-        ported = self.home / "qin-skill-packs" / "codex-align" / "work" / PACK / "plugin" / "skills" / SKILL
+        ported = self.repo.parent / ".codex-align" / PACK / "plugin" / "skills" / SKILL
         ported.write_text("# Demo\n\n" + LINES.replace("Rule 5.", "Better Claude rule 5."), encoding="utf-8")
         done = self.tool("finish")
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
         self.assertEqual(self.version(), "1.1.0")
         self.assertIn("Better Claude rule 5.", self.installed("skills/" + SKILL))
+        self.assertFalse((self.repo.parent / ".codex-align").exists())
 
     def test_failed_verification_keeps_the_installed_version(self):
         self.release("1.1.0", {SKILL: "# Demo\n\n" + LINES + "BROKEN\n"})

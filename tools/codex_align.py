@@ -21,7 +21,7 @@ import subprocess
 import sys
 import tempfile
 import time
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from datetime import date
 from pathlib import Path, PurePosixPath
 
@@ -56,8 +56,8 @@ def state_dir():
 
 
 def worktree():
-    # The pack tests require the checkout directory to carry the pack name.
-    return state_dir() / "work" / packlib.manifest()["name"]
+    # Beside the checkout: the Skills refuse task output inside the Claude home. The pack tests require the pack's name.
+    return REPO.parent / f".{BRANCH}" / packlib.manifest()["name"]
 
 
 def read_state():
@@ -239,6 +239,8 @@ def record_release(root, mirror, pin, commit):
 def remove_worktree():
     if worktree().exists():
         git(REPO, "worktree", "remove", "--force", str(worktree()))
+        with suppress(OSError):  # another pack or Finder may still keep a file there
+            worktree().parent.rmdir()
     git(REPO, "worktree", "prune")
     if git(REPO, "branch", "--list", BRANCH):
         git(REPO, "branch", "-D", BRANCH)
@@ -256,11 +258,12 @@ def verify(root):
     done = subprocess.run([sys.executable, "-B", str(root / "tools" / "verify.py")], cwd=root, env=environment,
                           capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=3600)
     output = done.stdout + done.stderr
-    (state_dir() / "verify.log").write_text(output, encoding="utf-8")
+    log = state_dir() / "verify.log"
+    log.write_text(output, encoding="utf-8")
     if not done.returncode:
         return None
-    start = output.find("FAIL")
-    return output[max(start, 0):][:6000] or "tools/verify.py failed without output"
+    failed = "\n".join(line for line in output.splitlines() if line.startswith("FAIL"))
+    return f"{failed or 'tools/verify.py failed'}\nComplete output: {log}\n\n{output[max(output.find('FAIL'), 0):][:4000]}"
 
 
 def commit_worktree(version, commit):

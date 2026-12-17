@@ -9,8 +9,9 @@ The SessionStart hook runs `tools/codex_align.py session` in the background, in 
 session of each local day does the check. Later sessions exit at once.
 
 1. Fetch the published Codex `master` into a private mirror in `~/.claude/qin-skill-packs/codex-align/`.
-2. For a new commit, create a Git worktree of this repository and merge every changed Skill file, reference,
-   script and test three ways: the last matched Codex commit, this pack, the new Codex commit.
+2. For a new commit, create a Git worktree in `.codex-align/` beside this checkout and merge every changed
+   Skill file, reference, script and test three ways: the last matched Codex commit, this pack, the new
+   Codex commit. The worktree cannot live in the Claude home, where the Skills refuse task output.
 3. Set the Codex version, add its commit subjects to the CHANGELOG and move the pin.
 4. Run `tools/verify.py` in the worktree. Only then commit, fast-forward `main` and install. New sessions
    load the result.
