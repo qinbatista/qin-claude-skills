@@ -3,6 +3,16 @@
 All notable changes to this pack. Versions equal the [aligned Codex release](docs/COMPATIBILITY.md#version-policy);
 the top entry always equals `plugin/.claude-plugin/plugin.json`.
 
+## 1.0.2 - 2026-12-17
+
+Aligned with `qin-codex-skills@d4b87a3`:
+
+- Route Git work by project and verify linear history before publishing (`8ef2e3a`)
+- Keep live Cache repositories in place during grouped Skill installs (`d4b87a3`)
+
+In this edition the Git policy lives in `workflow-skill/references/git-delivery.md` and the SessionStart rules, and
+`tools/packlib.py` keeps the installed `Cache/`. Pushing still needs the user's request or a declared push-on-verify.
+
 ## 1.0.1 - 2026-12-17
 
 Takes over the version of the Codex release this pack was ported from, `qin-codex-skills@6e0688b`.

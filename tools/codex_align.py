@@ -312,7 +312,7 @@ Everything that merges by itself is already done in the worktree. Finish the res
 
 1. Carry over every idea in the Codex change. Skip only what depends on a mechanism Claude Code does not have, and record that case in `docs/CODEX_PARITY.md`.
 2. Keep the Claude mechanisms in `docs/ARCHITECTURE.md`: frontmatter with `when_to_use`, `${{CLAUDE_SKILL_DIR}}` paths, push only on the user's request or a declared push-on-verify, no Codex paths in the payload.
-3. Remove all conflict markers. For a counterpart, port the behavior and its test. Leave it unchanged when it already behaves that way.
+3. Remove all conflict markers. In a file this pack rewrote, the Codex side can repeat whole sections: keep the Claude text and port only what the diff changes. For a counterpart, port the behavior and its test. Leave it unchanged when it already behaves that way.
 4. Refresh `skills/ai-index` when files were added, moved or removed.
 5. Do not change the version or the pin, push, or touch `~/.agents` and `~/.codex`.
 

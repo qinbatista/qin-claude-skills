@@ -41,6 +41,13 @@
       ],
       "code_targets": [
         {
+          "id": "linear-delivery",
+          "file": "plugin/skills/workflow-skill/scripts/check_linear_history.py",
+          "symbol": "check_linear_history",
+          "anchor": "def check_linear_history(repo, base, tip):",
+          "summary": "Check that the destination commit is preserved and that no new commit has multiple parents."
+        },
+        {
           "id": "cache-retention-update",
           "file": "plugin/skills/workflow-skill/scripts/task_cache_cleanup.py",
           "symbol": "touch_run",
@@ -67,13 +74,6 @@
               "reason": "Exercises a real held file and release after the native consumer closes."
             }
           ]
-        },
-        {
-          "id": "cache-windows-consumer-probe",
-          "file": "plugin/skills/workflow-skill/scripts/task_cache_cleanup.py",
-          "symbol": "_windows_native_consumers",
-          "anchor": "def _windows_native_consumers(path, deadline):",
-          "summary": "Query native open PIDs for each owned Windows member and readable process arguments within the checkpoint budget; return an active owner or a clear result."
         },
         {
           "id": "cache-lsof-preflight",
@@ -428,14 +428,7 @@
           "file": "plugin/skills/project-memory-skill/scripts/obsidian_vault_setup.py",
           "symbol": "ensure_vault",
           "anchor": "def ensure_vault(*, vault=None, project_root=None, source=None, existing_only=False):",
-          "summary": "Resolve an existing vault; existing_only returns pending before any creation, generator or parent writes."
-        },
-        {
-          "id": "vault-setup-cli",
-          "file": "plugin/skills/project-memory-skill/scripts/obsidian_vault_setup.py",
-          "symbol": "main",
-          "anchor": "def main():",
-          "summary": "Expose --existing-only and retain structured pending status and nonzero CLI exit when no usable vault exists."
+          "summary": "Resolve an existing vault; existing_only (CLI --existing-only) returns pending, with a nonzero CLI exit, before any creation, generator or parent writes."
         },
         {
           "id": "companion-owner-catalogs",
@@ -701,7 +694,7 @@
           "file": "tools/packlib.py",
           "symbol": "install",
           "anchor": "def install(force=False, adopt=False, home=None):",
-          "summary": "Stage the payload, refuse unowned targets and duplicates, back up the previous copy, replace, read back the digest and write the receipt.",
+          "summary": "Stage the payload, refuse unowned targets and duplicates, back up the previous copy, replace it around the live local Cache, read back the digest and write the receipt.",
           "related": [
             {
               "module": "testing-release",

@@ -56,7 +56,7 @@ python3 -B <source>/tools/verify.py       # tests, link checks, plugin validatio
 python3 -B "${CLAUDE_SKILL_DIR}/scripts/skill_pack_status.py"   # installed versions, sources, drift, duplicates
 ```
 
-Changes take effect in new sessions (or `/reload-plugins`). Receipts and backups live in `~/.claude/qin-skill-packs/`. Inspect `~/.claude/skills` problems (duplicate names, broken links, shadowed plugins) with `skill_root_doctor.py` (read-only unless `--apply`).
+Updates, rollback and uninstall leave the installed pack's local `Cache/` in place, including independent Git checkouts and user data, and a reinstallation reuses it. Changes take effect in new sessions (or `/reload-plugins`). Receipts and backups live in `~/.claude/qin-skill-packs/`. Inspect `~/.claude/skills` problems (duplicate names, broken links, shadowed plugins) with `skill_root_doctor.py` (read-only unless `--apply`).
 
 ## Upgrade for a new Claude Code version
 

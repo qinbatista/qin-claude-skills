@@ -57,6 +57,17 @@ class InstallerTests(unittest.TestCase):
         self.assertFalse((self.home / "qin-skill-packs").exists())
         self.assertTrue((self.home / "skills").is_dir(), "the shared skills directory itself stays")
 
+    def test_local_cache_stays_in_place(self):
+        packlib.install()
+        checkout = self.target / "Cache" / "remote-checkout" / "data.txt"
+        checkout.parent.mkdir(parents=True)
+        checkout.write_text("user data", encoding="utf-8")
+        for change in (packlib.install, packlib.rollback, packlib.uninstall, packlib.install):
+            change()
+            self.assertEqual(checkout.read_text(encoding="utf-8"), "user data", change.__name__)
+        self.assertTrue(packlib.status()["installed_matches_source"])
+        self.assertIsNone(json.loads((self.home / "qin-skill-packs" / f"{self.name}.json").read_text())["backup"])
+
     def test_refuses_unowned_target_and_duplicates(self):
         self.target.mkdir(parents=True)
         (self.target / "SKILL.md").write_text("---\nname: someone-else\n---\n", encoding="utf-8")

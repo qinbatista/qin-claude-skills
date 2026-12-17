@@ -2,8 +2,8 @@
   "repository": "https://github.com/qinbatista/qin-codex-skills.git",
   "branch": "master",
   "manifest": "plugins/qin-codex-skills/plugin.json",
-  "commit": "6e0688bc01d8308542101375a74ce0c694cf1000",
-  "version": "1.0.1",
+  "commit": "d4b87a3b5564f9349672d62280b4d51b1706a2fd",
+  "version": "1.0.2",
   "renamed": {
     ".agents/skills/testing-skill/references/codex-python-writing.md": ".claude/skills/testing-skill/references/python-writing.md"
   },

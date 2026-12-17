@@ -7,7 +7,7 @@ Manual invocation uses the plugin-qualified name, for example `/qin-claude-skill
 | Work | Owner |
 | --- | --- |
 | Start, scope, resume or close project work; final Skills/Memory report | [Task Analyze](../SKILL.md) |
-| Git delivery, parallel work, monitoring, waits, task Cache and resource cleanup | [Workflow](../../workflow-skill/SKILL.md) |
+| Commit, pull, push, merge or rebase Git changes; parallel work, monitoring, waits, task Cache and resource cleanup | [Workflow](../../workflow-skill/SKILL.md) |
 | Write, refactor, repair or review code; architecture; Python and language-neutral rules | [Code](../../code-skill/SKILL.md) |
 | Create, edit or test reusable prompts and durable AI instructions | [Prompt](../../prompt-skill/SKILL.md) |
 | Choose evidence and verify changed behavior or consequential outputs | [Verify](../../verify-skill/SKILL.md) |

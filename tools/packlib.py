@@ -141,6 +141,18 @@ def prune_backups(backups):
         shutil.rmtree(stale)
 
 
+def carry_cache(source, target):
+    """Keep a live local Cache/ (independent checkouts, user data) at the installed path."""
+    if (source / "Cache").is_dir():
+        target.mkdir(exist_ok=True)
+        os.replace(source / "Cache", target / "Cache")
+
+
+def only_cache(target):
+    """True for what an uninstall leaves behind when the pack had a local Cache/."""
+    return target.is_dir() and [entry.name for entry in target.iterdir()] == ["Cache"]
+
+
 def install(force=False, adopt=False, home=None):
     data = manifest()
     name, version = data["name"], data["version"]
@@ -149,7 +161,7 @@ def install(force=False, adopt=False, home=None):
     previous = read_json(receipt_path)
     if target.is_symlink():
         raise PackError(f"{target} is a symlink; remove it or point it elsewhere before installing")
-    if target.exists() and previous is None and not (target / MARKER).is_file() and not adopt:
+    if target.exists() and previous is None and not (target / MARKER).is_file() and not only_cache(target) and not adopt:
         raise PackError(f"{target} exists but was not installed by this tool; inspect it, then rerun with --adopt to replace it (it will be backed up)")
     duplicates = conflicts(name, skill_names(PLUGIN_SOURCE), where["home"])
     if duplicates and not force:
@@ -173,8 +185,12 @@ def install(force=False, adopt=False, home=None):
             backup = where["backups"] / f"{stamp}-v{old_version}"
             os.replace(target, backup)
         os.replace(staging, target)
+        if backup is not None:
+            carry_cache(backup, target)
+            _remove_empty(backup)
     except OSError as error:
-        if backup is not None and backup.exists() and not target.exists():
+        if backup is not None and backup.exists():
+            shutil.rmtree(target, ignore_errors=True)
             os.replace(backup, target)
         shutil.rmtree(staging, ignore_errors=True)
         raise PackError(f"install failed and the previous state was restored: {error}")
@@ -182,7 +198,7 @@ def install(force=False, adopt=False, home=None):
         raise PackError(f"readback mismatch in {target}; run rollback")
     prune_backups(where["backups"])
     _remove_empty(where["staging"])
-    receipt = {**marker, "target": str(target), "backup": str(backup) if backup else None, "claude_code_version": claude_version(),
+    receipt = {**marker, "target": str(target), "backup": str(backup) if backup and backup.exists() else None, "claude_code_version": claude_version(),
                "files": len(payload_files(target)), "skills": skill_names(target)}
     where["state"].mkdir(parents=True, exist_ok=True)
     receipt_path.write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
@@ -212,6 +228,7 @@ def uninstall(purge_backups=False, home=None):
         version = (read_json(target / MARKER) or {}).get("version", "unknown")
         backup = where["backups"] / f"{time.strftime('%Y%m%dT%H%M%S')}-v{version}-uninstalled"
         os.replace(target, backup)
+        carry_cache(backup, target)
     if where["receipt"].exists():
         where["receipt"].unlink()
     if purge_backups and where["backups"].exists():
@@ -232,6 +249,7 @@ def rollback(home=None):
     if where["target"].exists():
         if not (where["target"] / MARKER).is_file():
             raise PackError(f"{where['target']} was not installed by this tool")
+        carry_cache(where["target"], latest)
         shutil.rmtree(where["target"])
     os.replace(latest, where["target"])
     marker = read_json(where["target"] / MARKER) or {}
