@@ -138,11 +138,10 @@ def merge_text(ours, base, theirs):
     """Three-way merge. Returns the result and whether it still holds conflict markers."""
     with tempfile.TemporaryDirectory() as directory:
         names = []
-        for label, content in (("claude", ours), ("codex-before", base), ("codex-now", theirs)):
+        for label, content in (("claude", ours), ("base", base), ("codex", theirs)):
             names.append(Path(directory) / label)
             names[-1].write_bytes(content)
-        done = subprocess.run(["git", "merge-file", "-p", "--diff3", "-L", "claude", "-L", "codex-before",
-                               "-L", "codex-now", *map(str, names)], capture_output=True, timeout=60)
+        done = subprocess.run(["git", "merge-file", "-p", "-L", "claude", "-L", "base", "-L", "codex", *map(str, names)], capture_output=True, timeout=60)
     if done.returncode < 0 or done.returncode > 127:
         raise AlignError(f"git merge-file failed: {done.stderr.decode('utf-8', 'replace').strip()}")
     return done.stdout, done.returncode > 0
@@ -183,7 +182,8 @@ def apply_changes(root, mirror, pin, commit):
             continue
         counterpart = pin["counterparts"].get(path)
         if counterpart:
-            manual[counterpart] = f"Claude counterpart of {path}, which changed in Codex"
+            changed = manual.get(counterpart, "Claude counterpart of changed Codex files:")
+            manual[counterpart] = f"{changed} {path}"
             continue
         mine = pin["renamed"].get(path) or local_path(path)
         if mine is None or any(fnmatch.fnmatch(path, pattern) for pattern in pin["codex_only"]):
