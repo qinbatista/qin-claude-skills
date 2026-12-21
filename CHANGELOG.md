@@ -18,6 +18,9 @@ Aligned with `qin-codex-skills@3900d24`:
 - Give release checks time to verify native process cleanup on busy hosts (`c393158`)
 - Run independent work concurrently by default and bound shared resources (`3900d24`)
 
+Claude-only: Workflow lands pull requests by rebase only and undoes or straightens a mistaken landing on a shared branch
+without a revert or merge commit (cancel its CI, lease-protected reset, bypass only where the host allows).
+
 Claude edition notes: ported the parallel-by-default rule, work handoffs, review findings, branch ownership before
 edits, the designated upstream base, `check_linear_history.py --verify-remote`, the skill-directory placeholders
 (`<skill>`, `$SKILL_DIR`, `${SKILL_DIR}` beside `${CLAUDE_SKILL_DIR}`) and the release-check cleanup budget. The
