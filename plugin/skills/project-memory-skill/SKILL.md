@@ -3,7 +3,7 @@ name: project-memory-skill
 description: >-
   Recall or record durable project knowledge in the shared Obsidian vault (qin-llm-wiki) —
   architecture, decisions, problems and solutions, verified outcomes and next steps — scoped by
-  project, module, file or symbol, shared safely with Codex. 项目知识、长期记忆、历史决策、问题记录、跨会话恢复。
+  project, module, file or symbol and checked against current evidence before reuse, shared safely with Codex. 项目知识、长期记忆、历史决策、问题记录、跨会话恢复。
 when_to_use: >-
   "What did we decide last time", "analyze the previous project's technical decisions", resuming work
   across sessions, recalling how a module works, or recording a verified outcome, failure or decision
@@ -44,6 +44,7 @@ python3 -B "${CLAUDE_SKILL_DIR}/scripts/project_knowledge.py" logic  --project-r
 
 - Use the selectors of what you are about to touch. Method recall needs a module, exactly one file and one or more symbols. Unfiltered calls skip; `--include-project-context` alone returns project facts and navigation only.
 - Recall excludes stale and retired facts; methods without source hashes come back as unverified pointers. A note that conflicts with current source describes an older revision: verify active behavior before reuse. Current user intent and source take precedence.
+- When a [handoff](../workflow-skill/references/work-handoffs.md#check-the-combined-result) cites a past fix, match the project, file and revision before relying on it. A passing result for an older implementation is historical evidence: check the current caller and record only what the new evidence supports.
 - Follow project → task memory → underlying logic ([logic contract](references/project-knowledge.md#project-task-and-underlying-logic)); treat cross-project cases as references.
 - **History and past decisions** ("what did we decide", "why was X chosen"): search dated history in the vault, e.g. `python3 -B "VAULT/AI Memory/ai_memory.py" search --project OWNER --query TERMS --compact` (use `--file PATH` for one file, `--event-id ID` without `--compact` for full evidence). Present decisions with their date, reason, evidence status and whether they are still current.
 - Projects without `Memory.json` use the vault's generic `AI Memory/ai_memory.py recall`.
@@ -55,7 +56,7 @@ python3 -B "${CLAUDE_SKILL_DIR}/scripts/project_knowledge.py" logic  --project-r
 
 Before the final response of project work (including questions and investigations), finish memory in this session:
 
-1. Stage an outcome JSON in the task Cache with module, summary, reason, result, files, actual verification status and evidence, decisions, risks, and `source_hashes` captured at verification time (`ending_memory.snapshot_sources`). Use `memories` entries for precise method or module contracts. Failures and pauses are recorded too: the blocker, partial result and next step.
+1. Stage an outcome JSON in the task Cache with module, summary, reason, result, files, actual verification status and evidence, decisions, risks, and `source_hashes` captured at verification time (`ending_memory.snapshot_sources`). Use `memories` entries for precise method or module contracts. Failures and pauses are recorded too: the blocker, partial result, remaining risk and next step, each once.
 2. Write it: `python3 -B "${CLAUDE_SKILL_DIR}/scripts/ending_memory.py" --outcome OUTCOME.json --project-root ROOT --vault VAULT`. With no eligible facts pass `{"durable": false}` so due synthesis is still checked.
 3. Read back the same-project event and current entry. Report the exact reason for anything pending.
 4. Refresh due project synthesis in the same closeout ([consolidation](references/project-knowledge.md#consolidation-in-ending)).

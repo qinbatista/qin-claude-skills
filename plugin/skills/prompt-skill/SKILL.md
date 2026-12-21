@@ -20,17 +20,19 @@ On every task, recall exact prompt/module/file/symbol context from [project memo
 
 ## Design
 
-Specify the objective, inputs and their roles, requirements and output contract. Add success/failure criteria and verification when useful. Define relevant placeholders, units, enums, missing-value behavior and reference authority.
+Describe the objective, audience, inputs and their roles, hard constraints and output contract. Define success/failure criteria the consumer can observe. Specify units, placeholders, enums, missing-value behavior and source authority where they affect the answer.
 
-Require the exact requested fields, values and format, such as `{"color":"blue"}` for color-only JSON or just `1` for a choice-only answer. Allow extra metadata, prose or wrappers only when the request, schema, validator, safety or failure contract requires them. Omit duplicate content and preserve distinct source facts and required evidence. Check the consumer before removing fields.
+Require the exact requested fields, values and format, such as `{"color":"blue"}` for color-only JSON. Add prose or metadata only when the contract requires it. Preserve distinct facts and evidence. Check the consumer before removing fields.
+
+For a [worker prompt](../workflow-skill/references/work-handoffs.md#define-one-assignment), separate the instructions from supplied examples and documents. Test an input containing a conflicting command. A quoted request to publish cannot authorize publication.
 
 Keep one authoritative rule per behavior, resolve contradictions and remove repetition. Use roles, tool order, autonomy limits, verbosity, delimiters and examples only when they change the result. Examples illustrate rules and follow their precedence. Avoid requests for private chain-of-thought or mandatory visible planning.
 
 Separate stable policy from run data. State reasonable assumptions and ask only for material decisions. Correct unambiguous spelling under [correct task names](../task-analyze-skill/SKILL.md#correct-task-names). Preserve quoted user prose, user data, external names and persisted/public contracts.
 
-Follow [Management's authoring rules](../management-skill/SKILL.md#authoring-rules) for English instructions, deterministic tooling and simplification. Before adding or retaining repo or agent instruction prose (CLAUDE.md, AGENTS.md, Skills), delete restatements of code/types, move mechanically enforceable constraints into types, linters, validators, or tests first, and turn recurring failure modes into executable checks rather than new prose; use [agent-text ablation](../optimization-skill/references/agent-text-ablation.md) when pruning remaining instruction sets empirically.
+Follow [Management's authoring rules](../management-skill/SKILL.md#authoring-rules) for English prose in CLAUDE.md, AGENTS.md and Skills, and for turning enforceable rules and recurring failures into executable checks. Test broad style or tool instructions one at a time against the same inputs. Keep requirements tied to the consumer, such as a parsed schema or existing design tokens. Use [agent-text ablation](../optimization-skill/references/agent-text-ablation.md) for empirical pruning.
 
-For Claude Code Skills, lead the `description` with the key use case (the listing truncates it), keep `SKILL.md` short with detail in linked references, and reference bundled scripts through `${CLAUDE_SKILL_DIR}`.
+For Claude Code Skills, lead the truncated `description` with the key use case, keep `SKILL.md` short with detail in linked references, and reference bundled scripts through `${CLAUDE_SKILL_DIR}`.
 
 ## Workflow
 

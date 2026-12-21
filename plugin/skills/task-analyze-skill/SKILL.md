@@ -1,9 +1,9 @@
 ---
 name: task-analyze-skill
 description: >-
-  Start, resume or close project work. Define the final result and acceptance criteria, plan the
-  steps, recover an interrupted task from evidence, and carry it to verified delivery with a final
-  Skills and Memory report. 任务分析、验收标准、恢复未完成任务、任务收尾。
+  Start, resume or close project work. Identify the requested outcome, constraints and acceptance
+  evidence, plan the steps, recover an interrupted task from evidence, and carry authorized actions to
+  verified delivery with a final Skills and Memory report. 任务分析、验收标准、恢复未完成任务、任务收尾。
 when_to_use: >-
   Multi-step project requests, vague requests that need scoping, "continue / resume the previous
   task", "what is left", or closing out a task. Skip for one-line lookups and unchanged commands.
@@ -22,9 +22,11 @@ Entry point for project work. The other Qin Skills link here for scope, completi
 
 ## Complete action requests
 
+Distinguish a question, a review and a requested change. "Is this feasible?" calls for an assessment. "If it is feasible, implement it" includes the change and verification. Before a [handoff](../workflow-skill/references/work-handoffs.md#define-one-assignment), carry forward the user's exclusions and identify the observation that would prove each requested result.
+
 State the concrete final result, what will prove it, and any required delivery before detailed execution. Say whether it is feasible given the known prerequisites. Include steps, qualitative difficulty, known models and real dependencies. Use one sentence for simple tasks. Name each parallel branch and where it joins. Say "inherited" or "model ID not exposed" when appropriate. Keep the steps in the native task list and update it as you go.
 
-For repeatable tests, diagnostics or multi-step work with stable inputs and checkable results, plan a local command and acceptance check using [Optimization's local execution guidance](../optimization-skill/SKILL.md#run-repeatable-work-locally).
+For repeatable work, choose a [local check](../optimization-skill/SKILL.md#run-repeatable-work-locally) with fixed inputs and an observable pass condition. For open-ended work, use the requested quality criteria and any stated time or cost limit.
 
 An action request authorizes its necessary in-scope steps. Carry out every technically viable step within that authority. Use evidence and reasonable reversible assumptions to resolve routine choices without asking. Ask only for indispensable input, a decision only the user can make, or required authorization. When a follow-up narrows scope, remove excluded targets from pending reads, edits and delivery. Keep the original goal for the rest. Ask for the exact dependency once and continue independent work while waiting.
 
@@ -48,7 +50,7 @@ Resolve unambiguous spelling errors in function, feature or task names from auth
 
 - Run [Workflow's cleanup checkpoint](../workflow-skill/references/task-resource-lifecycle.md#task-transition-cleanup-checkpoint) before each request or work unit, at delivery and finish. Reclaim confirmed disposable completed or obsolete support; repair in-scope Cache naming violations.
 - Before implementation, make [Workflow's unit cleanup plan](../workflow-skill/references/project-cache-artifact-policy.md#plan-before-producing-files). Keep support in project Cache from its first write, including delegated output and tool caches. [Release task resources](../workflow-skill/references/task-resource-lifecycle.md#clean-up-each-step) when each step finishes.
-- For Git changes, select [the repository's delivery policy](../workflow-skill/references/git-delivery.md#git-branch-ownership) at start and resume and follow [Workflow's Git rules](../workflow-skill/SKILL.md#git). [Linear updates](../workflow-skill/references/git-delivery.md#linear-local-updates) apply to merges as well as pulls and pushes. Announce the branch and upstream. Honor explicit read-only, hold, local-only and no-push scope.
+- Before any repository edit, select [the repository's delivery policy](../workflow-skill/references/git-delivery.md#git-branch-ownership) and follow [Workflow's Git rules](../workflow-skill/SKILL.md#git). [Linear updates](../workflow-skill/references/git-delivery.md#linear-local-updates) apply to merges as well as pulls and pushes. Announce the branch and upstream. Check for uncommitted and unpushed task commits at start, resume and finish, even on a clean tree. After a push, verify the remote tip or report the pending commit and blocker. Honor explicit read-only, hold, local-only and no-push scope.
 - Start independent work promptly (parallel tool calls, subagents with disjoint writes) and join only when outputs are needed. Use [Monitor Mode](../workflow-skill/SKILL.md#monitor-mode) for supervision or repeated verification.
 - [Verify](../verify-skill/SKILL.md) consequential changes here at the smallest real boundary.
 - When AI-index inspection reports `compression.status: due`, follow [AI Index Compression](../management-skill/references/project-ai-index.md#ai-index-compression). Reconcile concise root guidance (CLAUDE.md or AGENTS.md) when a change needs it.

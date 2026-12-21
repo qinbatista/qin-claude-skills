@@ -11,7 +11,7 @@ when_to_use: >-
 
 # Optimization
 
-Optimize only the requested code, prompt, Skill or process. Keep benchmarks, fixtures, reports and tool caches in a registered project Cache run ([Workflow](../workflow-skill/SKILL.md#task-resources-and-cache)). State the intended improvement and steps briefly first. Recall scoped [project memory](../project-memory-skill/SKILL.md) when available and prefer current evidence.
+Optimize only the requested code, prompt, Skill or process. Keep benchmarks, fixtures, reports and tool caches in a registered project Cache run ([Workflow](../workflow-skill/SKILL.md#task-resources-and-cache)). Identify the requested gain, baseline and behavior to preserve before detailed work. Use current evidence and scoped [project memory](../project-memory-skill/SKILL.md). Store only explicitly global preferences globally.
 
 ## Run repeatable work locally
 
@@ -29,6 +29,7 @@ For repeatable tests, diagnostics or other multi-step work with explicit inputs 
 - Comparable inputs, scope, configuration and acceptance criteria on both sides; repeated, preferably alternating trials for speed or cost claims.
 - End-to-end time and resource use, including retry overhead; component timings only explain the totals. For parallel changes, keep deterministic collection and isolated writes and measure the critical path.
 - Measure text size, token use and runtime separately. Count cached input and reasoning output separately without double-counting.
+- For a [benchmark handoff](../workflow-skill/references/work-handoffs.md#check-the-combined-result), bind baseline and candidate to the same input, environment and correctness check. If only the candidate used a warm cache, repeat under matched conditions. Report a missed budget with both values and units, and keep the original threshold unless the user changes it.
 - State any missing comparison or independent verification. Do not start unrelated infrastructure to fill an evidence gap.
 
 ## Token and context cost (Claude Code)
@@ -41,17 +42,19 @@ For repeatable tests, diagnostics or other multi-step work with explicit inputs 
 | Skill structure, repetition and tool candidates | `python3 -B "${CLAUDE_SKILL_DIR}/scripts/skill_optimizer.py" scan|audit|verify <path>` |
 | Installed Skill catalogue health | `python3 -B "${CLAUDE_SKILL_DIR}/scripts/audit_global_skills.py" --help` |
 
+`skill_optimizer.py` resolves a `<skill>/`, `$SKILL_DIR/`, `${SKILL_DIR}/` or `${CLAUDE_SKILL_DIR}/` prefix to the entry directory; it verifies Python in memory and binds AppleScript compiler scratch to the current project's `Cache/temp-*`.
+
 Levers, in order: delete text that restates code or types; convert enforceable rules into checks; move detail from `SKILL.md` into linked references; tighten descriptions (key use first, they are truncated in the listing); set `disable-model-invocation: true` for Skills that should run only on request; let hooks print nothing when there is nothing to report.
 
 ## Audit and ablate agent-facing text
 
 For auditing or shrinking CLAUDE.md, AGENTS.md, Skills, rules or spec docs, follow [agent-text audit and blinded ablation](references/agent-text-ablation.md):
 
-1. `agent_text_eval.py inventory <repo-root>` — sizes, broken links, duplicate rules. Classify every claim: restates code (delete), mechanically enforceable (convert to a check first, then delete the prose), or irreducible judgment (keep only if concise).
-2. Enforce first and delete dead or now-enforced prose before any ablation.
+1. `agent_text_eval.py inventory <repo-root>` — sizes, broken links, duplicate rules. Compare source, package and active (installed) entry. Check each trigger, its nearest competing request and the result a consumer can observe. Classify every claim: restates code (delete), mechanically enforceable (convert to a check first, verify it rejects a violation, then delete the prose), or irreducible judgment (keep only if concise).
+2. Try one broad instruction at a time on the same tasks and settings. Remove duplication and code restatements before any ablation. Preserve project conventions, permission boundaries and required output formats.
 3. For the remaining text, and only with external-cost authorization for live runs: pre-register a prune rule; prepare isolated conditions that differ only in agent-facing text (`prepare-conditions`); run at least three isolated `claude -p` replicates per condition with user settings and plugins disabled; audit transcripts (`audit-transcript`), blind outputs (`blind`) and grade with automated probes plus a separate judge model.
-4. Score with `scorecard`, report never-opened docs and where text helped or hurt, delete text that fails the pre-registered rule within scope, and convert recurring failures into tests or lints.
+4. Score with `scorecard`, report never-opened docs and where text helped or hurt, and report untested behavior separately. A smaller file alone proves only a size change. Delete text that fails the pre-registered rule within scope and convert recurring failures into tests or lints.
 
 ## Guardrails
 
-Preserve behavior unless the user changes the goal or authorizes enforce-first replacement and pre-registered pruning; replacing prose with an equivalent verified check preserves behavior. Leave incidental optimization ideas out of the current task. Publish only when authorized.
+Preserve untested judgment calls and unrelated behavior unless the user changes the goal or authorizes enforce-first replacement and pre-registered pruning; replacing prose with an equivalent verified check preserves behavior. Leave incidental optimization ideas out of the current task. Publish only when authorized.

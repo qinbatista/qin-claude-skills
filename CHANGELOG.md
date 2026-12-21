@@ -3,6 +3,26 @@
 All notable changes to this pack. Versions equal the [aligned Codex release](docs/COMPATIBILITY.md#version-policy);
 the top entry always equals `plugin/.claude-plugin/plugin.json`.
 
+## 1.3.2 - 2026-12-21
+
+Aligned with `qin-codex-skills@3900d24`:
+
+- Commit and push each scoped Git change immediately and verify the live remote tip (`f21bbfb`)
+- Define handoffs and evidence for all eight Qin Codex Skills (`bb029f7`)
+- Check grouped Qin Codex Skills on daily session start or resume (`549a748`)
+- Check grouped Qin Codex Skills on first daily use in 1.3.0 (`6dce6a8`)
+- Check Qin Codex Skills on first use only and retire session triggers (`c4bf821`)
+- Bind Skill audits to the loaded entry and observable outcomes (`1efdb35`)
+- Keep implementation steps visible in the Code opening brief (`8fa2ad5`)
+- Recognize Skill directory variables in command examples (`93d096f`)
+- Give release checks time to verify native process cleanup on busy hosts (`c393158`)
+- Run independent work concurrently by default and bound shared resources (`3900d24`)
+
+Claude edition notes: ported the parallel-by-default rule, work handoffs, review findings, branch ownership before
+edits, the designated upstream base, `check_linear_history.py --verify-remote`, the skill-directory placeholders
+(`<skill>`, `$SKILL_DIR`, `${SKILL_DIR}` beside `${CLAUDE_SKILL_DIR}`) and the release-check cleanup budget. The
+first-use Codex updater and standing push authorization are not ported; see `docs/CODEX_PARITY.md`.
+
 ## 1.0.2 - 2026-12-17
 
 Aligned with `qin-codex-skills@d4b87a3`:

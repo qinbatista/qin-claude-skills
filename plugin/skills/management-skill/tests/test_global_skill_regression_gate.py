@@ -298,8 +298,12 @@ class GlobalSkillRegressionGateTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="gate-check-", dir=task_cache) as project_dir:
             project_root = Path(project_dir)
             code = "import os,tempfile; from pathlib import Path; p=Path(tempfile.gettempdir()); assert all(Path(os.environ[k]) == p for k in ('TMP','TEMP','TMPDIR')); assert Path(os.environ['QIN_PROJECT_CACHE_ROOT']) == p.parent; assert 'YOFA_TASK_ARTIFACT_ROOT' not in os.environ; assert p.is_relative_to(Path.cwd() / 'Cache'); print('Ran 1 test')"
-            with mock.patch.object(GATE.subprocess, "run", wraps=GATE.subprocess.run) as runner:
-                result = GATE.command_result("cache", "source", [sys.executable, "-B", "-c", code], project_root, 10, {})
+            cleanup = sys.modules["task_cache_cleanup"]
+            with mock.patch.object(cleanup, "checkpoint", wraps=cleanup.checkpoint) as checkpoint:
+                with mock.patch.object(GATE.subprocess, "run", wraps=GATE.subprocess.run) as runner:
+                    result = GATE.command_result("cache", "source", [sys.executable, "-B", "-c", code], project_root, 10, {})
+            self.assertEqual(checkpoint.call_args.kwargs["budget_seconds"], 60)
+            self.assertTrue(checkpoint.call_args.kwargs["requested_only"])
             self.assertEqual(result["status"], "pass", result)
             command_call = next(call for call in runner.call_args_list if call.kwargs.get("env", {}).get("QIN_PROJECT_CACHE_ROOT"))
             completed_cache = Path(command_call.kwargs["env"]["QIN_PROJECT_CACHE_ROOT"])

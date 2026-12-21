@@ -56,6 +56,7 @@ python3 -B tools/codex_align.py run      # check now
 | `project_change_memory.py` local store (`record`, `reconcile`, `--store`) | Vault-backed `search`/`status` only; history lives in the vault event store |
 | `personal_memory.py replay`, `--local-store` | Removed with the local store |
 | Codex bundled-Python re-exec in `generate_test_pdf_report.py` | Removed; missing Pillow/reportlab gives an install hint |
+| `skill_pack_update.py` (first-use daily update of grouped Codex Skills) and the baseline `install_skill_pack.py` writes for it | Not ported: the SessionStart hook runs the [daily alignment](#daily-alignment) and installs a verified result; `tools/install.py` records a digest receipt that `skill_pack_status.py` compares for drift. Claude Code runs plugin hooks in every session, so no first-use fallback is needed |
 | `CODEX_PROJECT_CACHE_ROOT`, `CODEX_OBSIDIAN_VAULT`, `CODEX_HOME`, `CODEX_THREAD_ID` | `QIN_PROJECT_CACHE_ROOT`, `CLAUDE_OBSIDIAN_VAULT`, `CLAUDE_CONFIG_DIR`, `CLAUDE_CODE_SESSION_ID` |
 
 ## Mechanisms
@@ -67,6 +68,8 @@ python3 -B tools/codex_align.py run      # check now
 | `agents/openai.yaml` picker metadata | `description` + `when_to_use` frontmatter |
 | Codex chat titles (`set_thread_title`) | Session title only where the host offers a control |
 | Automatic Ending chats | Inline closeout in the same session |
+| "Grouped installs run `skill_pack_update.py use`" line at the top of each Skill entry | Omitted; the SessionStart alignment keeps the pack current |
+| Standing authorization to commit and push every in-scope change immediately | Immediate local commits are ported. Push stays on the user's request or a declared push-on-verify ([porting rule](ARCHITECTURE.md#porting-conventions); Claude Code confirms outward-facing actions). The push-target, remote-tip check (`check_linear_history.py --verify-remote`) and pending-push reporting rules are ported for authorized pushes |
 | Codex marketplace / publish workflow | skills-dir plugin; `.claude-plugin/marketplace.json` for future Git distribution |
 | — | New: `qin-verifier` subagent, `claude plugin validate/details` checks, Claude upgrade procedure |
 

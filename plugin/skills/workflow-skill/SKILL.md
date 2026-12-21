@@ -1,8 +1,9 @@
 ---
 name: workflow-skill
 description: >-
-  Deliver Git commits, pulls, pushes, branch merges, rebases and pull requests with linear history.
-  Coordinate branches and worktrees, parallel work and long-running monitoring, and manage task
+  Use for any Git repository edit: scoped commits, pulls, pushes, branch merges, rebases, pull requests
+  and remote verification, with linear history. Coordinate branches and worktrees, parallel assignments
+  and long-running monitoring, and manage task
   resources — project Cache/temp-* scratch, temporary files, processes and cleanup across projects.
   Git 工作流、并行任务、临时文件与资源清理。
 when_to_use: >-
@@ -44,23 +45,23 @@ python3 -B "${CLAUDE_SKILL_DIR}/scripts/task_cache_cleanup.py" checkpoint --proj
 
 ## Git
 
-Read [Git delivery](references/git-delivery.md) for the operation at hand. A request to merge means integrating the changes with linear history, by rebase and fast-forward. The essentials:
+Before editing any Git repository, check [branch ownership](references/git-delivery.md#git-branch-ownership). Read [Git delivery](references/git-delivery.md) for the operation at hand. A request to merge means integrating the changes with linear history, by rebase and fast-forward. The essentials:
 
 - **Delivery policy per repository.** Choose it before branching or committing. A team workflow applies only where the user or the project's guidance assigns it to this repository. Otherwise follow this Skill and the repository's declared destination. ([Branch ownership](references/git-delivery.md#git-branch-ownership))
-- **Branch from a fresh primary.** New task branches and worktrees start at the SHA freshly fetched from upstream `master` (or the declared primary `main`), verified against `git ls-remote`. Default to the primary checkout when no active writer overlaps your paths; never create redundant branches or worktrees. ([Branch ownership](references/git-delivery.md#git-branch-ownership))
-- **Immediate local commits.** Commit each coherent, verified unit of an authorized Git change locally as soon as it is saved, after auditing the staged paths. Report the commit ID. ([Details](references/git-delivery.md#immediate-local-commits))
+- **Branch from a fresh base.** New task branches and worktrees start at the SHA freshly fetched from the project's designated upstream base, otherwise upstream `master` (or the declared primary `main`), verified against `git ls-remote`. Existing work continues on its own branch. Default to the primary checkout when no active writer overlaps your paths; never create redundant branches or worktrees. ([Branch ownership](references/git-delivery.md#git-branch-ownership))
+- **Immediate local commits.** Commit each coherent, verified unit of an authorized Git change locally as soon as it is saved, after auditing the staged paths. Report the commit ID. At start, resume and closeout, inspect the working tree, index and outgoing commits, even on a clean tree. ([Details](references/git-delivery.md#immediate-local-commits))
 - **Linear history.** Fast-forward upstream-only updates; replay only unpublished local commits with `rebase --no-autostash --no-rebase-merges`; never create merge commits or force-push as ordinary recovery. Check the outgoing range with `scripts/check_linear_history.py` before a push. ([Linear updates](references/git-delivery.md#linear-local-updates))
-- **Push** only when the user asked for delivery or the project declares push-on-verify; otherwise report the verified unpushed commits. After a push, read back the remote tip.
+- **Push** only when the user asked for delivery or the project declares push-on-verify; otherwise report the verified unpushed commits. Push the checked SHA to the exact permitted ref, never directly to a protected integration base. After every push, confirm the live remote tip with `check_linear_history.py --verify-remote REMOTE refs/heads/BRANCH`; a local commit, clean status or cached tracking ref does not prove delivery, and a pending push is never reported as delivered. Push permission alone never authorizes merging a PR, force-pushing or deploying.
 - **Close merged work.** Once a task branch is merged and verified, remove its worktree, local branch, tracking ref and published head (lease-protected) in the same task, then read back `git worktree list` and `git branch`.
 - Recover stopped merges, rebases and stash restores in this task ([Resolve conflicts](references/git-delivery.md#resolve-integration-conflicts)).
 
 ## Keep work moving
 
-Start ready independent work through parallel tool calls, background commands or subagents with clear goals and disjoint writes. Serialize prerequisites, shared mutable owners and authorization. Prepare downstream work while jobs run and join when outputs are needed. Preserve active inputs and backing resources.
+Start ready independent work through parallel tool calls, background commands or authorized subagents. For [parallel assignments](references/work-handoffs.md#define-one-assignment), separate writable paths, agree on a shared acceptance check and give integration to one owner. Two modules that regenerate the same manifest share a writer. Serialize prerequisites, shared mutations and authorization. Prepare downstream work during waits and [check the combined result](references/work-handoffs.md#check-the-combined-result) before releasing active inputs.
 
 Prefer completion events (background-task notifications, Monitor) over polling. Use bounded checks with backoff while independent work proceeds. If a check budget expires or a client stays stale, record the job, latest authoritative state and next recovery action. Continue through service status, a supported wait or another viable recovery path. After a timeout, look up the original request by its job ID, commit or output identity. Resume an accepted job. Retry a write only after confirming it did not land or establishing that the same request can be replayed safely. Apply Task Analyze's blocker rule once no useful authorized action remains.
 
-An authoritative receipt proves submission. When submission is the endpoint, use at most one immediate and one bounded final readback. For backend completion, follow the job to its authoritative final state and verify its output. Gate dependents on their actual acceptance, byte verification and authorization requirements.
+An authoritative receipt proves submission. If submission is the goal, allow one immediate and one bounded final readback. For backend completion, follow the job to its authoritative final state and verify its output. Start dependent work when its own evidence and authorization requirements are met. Release status tabs once another verified route supplies the result.
 
 ## Monitor mode
 

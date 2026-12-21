@@ -1,12 +1,12 @@
 ---
 name: verify-skill
 description: >-
-  Verify changed behavior or a consequential result by actually running it — choose the smallest real
-  test, automated regression check or output readback that proves success, and control delivery
-  quality. 实际执行验证、自动化测试、回归检查、交付质量控制。
+  Verify a change, investigate a reported defect or check a delivered result by actually running it —
+  choose the smallest real test, automated regression check or output readback, and distinguish observed
+  failures from unverified risks. 实际执行验证、自动化测试、回归检查、交付质量控制。
 when_to_use: >-
   After a code, config, data, install or UI change; before claiming something works; "test this",
-  "make sure it works", regression checks, release validation.
+  "make sure it works", regression checks, checking a reported finding, release validation.
 ---
 
 # Verify
@@ -43,9 +43,17 @@ Choose an observation that would differ if the change were missing. Identify the
 
 For an independent check in a clean context, delegate to the bundled `qin-verifier` subagent with the claim, the change and the acceptance criteria.
 
+## Review a reported finding
+
+For a [review handoff](../workflow-skill/references/work-handoffs.md#check-the-combined-result), give the reviewer the target, user request and constraints. Let them assess the change independently. Keep review-only work read-only.
+
+Check the claim against the caller, input and affected revision. Report severity, location, impact and the smallest supporting observation. Distinguish reproduced failures from source-only risks. Prioritize likely regressions and credible high-impact failures such as data loss or duplicate charges. If the evidence contradicts a finding, explain why.
+
+For an authorized fix, replay the failing case and a nearby valid case. For example, verify a retry creates one order and two distinct requests still create two. State missing inputs, skipped checks and scope limits. An incomplete review cannot support a clean verdict.
+
 ## Finish
 
-Map each requirement to its evidence. Add cases only for an uncovered requirement or an observed failure, and run moved tests from their final path. Turn recurring code or agent failure modes into automated tests, linters or typed checks rather than new prose; empirical multi-replicate LLM ablations for agent-facing text follow [Optimization's blinded ablation workflow](../optimization-skill/references/agent-text-ablation.md). Fix failures here and rerun only the affected checks.
+Map each requirement to its evidence. For each outcome, record the input, expected observation and actual result, and include a case that would expose a plausible failure. Add cases only for an uncovered requirement or an observed failure, and run moved tests from their final path. Turn recurring code or agent failure modes into automated tests, linters or typed checks rather than new prose; empirical multi-replicate LLM ablations for agent-facing text follow [Optimization's blinded ablation workflow](../optimization-skill/references/agent-text-ablation.md). For a review, report supported findings and coverage limits. When changes are authorized, fix failures within scope here and rerun only the affected checks, including any required visual review.
 
 Read back final bytes and references in their durable owner. Never promote verification videos, recordings, frame dumps, comparison GIFs or disposable screenshots into tracked `Documentation/`, `Delivery/` or `Outputs/` folders; keep review media in the task Cache and run `task_cache_cleanup.py audit-staged` before committing. After reporting each result, apply the [unit cleanup plan](../workflow-skill/references/project-cache-artifact-policy.md#plan-before-producing-files). Report counts, failures, skips, cleanup and limits concisely.
 

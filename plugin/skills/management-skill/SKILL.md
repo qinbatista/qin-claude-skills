@@ -2,8 +2,8 @@
 name: management-skill
 description: >-
   Create, maintain, install, update, release or repair Claude Code Skills and plugins (including the
-  Qin packs), upgrade them for new Claude Code versions, and maintain a project's AI index and root
-  guidance (CLAUDE.md/AGENTS.md). Skills 创建、维护、安装、升级、发布，项目 AI 索引管理。
+  Qin packs), upgrade them for new Claude Code versions, diagnose Skill selection, packaging and
+  installation issues, and maintain a project's AI index and root guidance (CLAUDE.md/AGENTS.md). Skills 创建、维护、安装、升级、发布，项目 AI 索引管理。
 when_to_use: >-
   "Create a Skill", "update / upgrade Claude Skills", "install / uninstall the skill pack", "check
   skill installation", duplicate or broken Skills, release a pack version, or create / update a
@@ -12,7 +12,7 @@ when_to_use: >-
 
 # Management
 
-Keep scratch in the project Cache; keep source, installations and recovery backups with their owners; check exact paths and the Git index before committing. Scripts: `${CLAUDE_SKILL_DIR}/scripts/` (`python3 -B`).
+Keep scratch in the project Cache; keep source, installations and recovery backups with their owners; check exact paths and the Git index before committing. Identify the entry the consumer loads, its editable source and the requested delivery boundary. Scripts: `${CLAUDE_SKILL_DIR}/scripts/` (`python3 -B`).
 
 ## Project AI index
 
@@ -28,7 +28,7 @@ The project AI index is a project-local Skill at `skills/ai-index/` (legacy `.ag
 ## Authoring rules
 
 - Write every new or revised passage of project documentation, Skills, CLAUDE.md/AGENTS.md, AI-index prose and durable memory in **English**, whatever the conversation language. Preserve exact identifiers, paths, commands and quotations.
-- Keep only concise judgment calls, essential routing and acceptance criteria in prose. Delete claims that restate code, schemas or types. Move mechanically enforceable rules into types, linters, validators, CI or tests first, verify the check catches violations, then delete the prose.
+- Keep only concise judgment calls, essential routing and acceptance criteria in prose. Delete claims that restate code, schemas or types. Move mechanically enforceable rules into types, linters, validators, CI or tests first, verify the check rejects a violation, then delete the prose. Link conditional procedures to one owner. Compare one general instruction at a time on matched tasks, preserving required formats, permissions, evidence and failure handling.
 - Reuse existing capabilities, merge duplicates, retire obsolete instructions, put conditional detail in linked references. Use [blinded ablation](../optimization-skill/references/agent-text-ablation.md) for empirical pruning. Check that shortening preserves routing, behavior, evidence, permissions and failure handling.
 - Deterministic transformations, validation and repeated operations belong in scripts; describe invocation, inputs, outputs and failures in the Skill.
 - One owner per rule: Code owns state and side effects, Verify owns evidence, Workflow owns coordination, Git and resources, Project Memory owns durable knowledge. Link to the owner instead of copying. Promote a rule to a global Skill only with evidence from distinct consumers or an explicit global preference; product-specific facts stay in their project.
@@ -37,7 +37,7 @@ The project AI index is a project-local Skill at `skills/ai-index/` (legacy `.ag
 
 1. Choose the owner: a project Skill (`.claude/skills/<name>/` in the repository), a personal Skill (`~/.claude/skills/<name>/`), or a pack Skill (`plugin/skills/<name>/` in a pack repository).
 2. Frontmatter: `name`, a `description` that leads with the key use case and names a neighbouring request it does *not* cover, optional `when_to_use`; add `disable-model-invocation: true` for Skills that must run only on request. Body under ~150 lines; detail in `references/`; executables in `scripts/` referenced via `${CLAUDE_SKILL_DIR}`.
-3. Review routing by comparing one request that should select the Skill with a similar request owned elsewhere. Follow the selected route to its actual input, action and success check.
+3. Review routing by comparing one request that should select the Skill with a similar request owned elsewhere, and put the distinction in the description. Give the starter prompt a concrete input and observable result. Follow both routes to the consumer: the actual input, action and success check. For a stale rule, identify the file the session actually loads. A Skill release leaves global `~/.claude/CLAUDE.md` unchanged. For a [release handoff](../workflow-skill/references/work-handoffs.md#check-the-combined-result), compare the maintained entry, published revision, package and installed copy, and trace the first difference to its owner; if all match, check selection in a fresh session.
 4. Validate: `claude plugin validate <plugin-or-skills-dir>`; measure cost with `claude plugin details <plugin>`; run the pack's tests.
 
 ## Install, update, uninstall the Qin packs

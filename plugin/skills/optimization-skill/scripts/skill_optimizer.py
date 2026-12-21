@@ -40,15 +40,17 @@ SCRIPT_CANDIDATES = [
 
 SECTION_HEADING_PATTERN = re.compile(r"^(#{1,6})\s+(.*)$")
 LINK_PATTERN = re.compile(r"\[[^\]]+\]\(([^)]+)\)")
+# Each names the directory of the Skill entry that contains the command.
+SKILL_ROOTS = ("${CLAUDE_SKILL_DIR}", "$CLAUDE_SKILL_DIR", "<skill>", "$SKILL_DIR", "${SKILL_DIR}")
+SKILL_ROOT_PATTERN = "(?:" + "|".join(map(re.escape, SKILL_ROOTS)) + r"|\$\{CLAUDE_PLUGIN_ROOT\})"
 COMMAND_PATH_PATTERN = re.compile(
-    r"(?P<quote>[`\"'])(?P<quoted_path>(?:\$\{CLAUDE_(?:SKILL_DIR|PLUGIN_ROOT)\}[\\/]|~[\\/]\.claude[\\/]skills[\\/]|[A-Za-z]:[\\/]|[\\/]{1,2}|\.{1,2}[\\/]|[\w.-]+[\\/])(?:(?!(?P=quote))[^\r\n])*\.(?:py|sh|applescript))(?P=quote)"
-    r"|(?<![\w./\\~<:-])(?:(?:\$\{CLAUDE_(?:SKILL_DIR|PLUGIN_ROOT)\}[\\/]|~[\\/]\.claude[\\/]skills[\\/]|[A-Za-z]:[\\/]|[\\/]{1,2}|\.{1,2}[\\/])(?:[\w.-]+[\\/])*|(?:[\w.-]+[\\/])+)[\w.-]+\.(?:py|sh|applescript)\b"
+    r"(?P<quote>[`\"'])(?P<quoted_path>(?:" + SKILL_ROOT_PATTERN + r"[\\/]|~[\\/]\.claude[\\/]skills[\\/]|[A-Za-z]:[\\/]|[\\/]{1,2}|\.{1,2}[\\/]|[\w.-]+[\\/])(?:(?!(?P=quote))[^\r\n])*\.(?:py|sh|applescript))(?P=quote)"
+    r"|(?<![\w./\\~<:-])(?:(?:" + SKILL_ROOT_PATTERN + r"[\\/]|~[\\/]\.claude[\\/]skills[\\/]|[A-Za-z]:[\\/]|[\\/]{1,2}|\.{1,2}[\\/])(?:[\w.-]+[\\/])*|(?:[\w.-]+[\\/])+)[\w.-]+\.(?:py|sh|applescript)\b"
 )
 LIST_ITEM_PATTERN = re.compile(r"^\s*(?:[-*]|\d+\.)\s+")
-SKILL_DIR_TOKEN = "${CLAUDE_SKILL_DIR}/"
 PLUGIN_ROOT_TOKEN = "${CLAUDE_PLUGIN_ROOT}/"
 INSTALLED_SKILLS_PREFIX = "~/.claude/skills/"
-COMMAND_PREFIXES = ("/", "./", "../", SKILL_DIR_TOKEN, PLUGIN_ROOT_TOKEN, INSTALLED_SKILLS_PREFIX, "skills/")
+COMMAND_PREFIXES = ("/", "./", "../", PLUGIN_ROOT_TOKEN, INSTALLED_SKILLS_PREFIX, "skills/")
 
 
 @dataclass
@@ -189,8 +191,9 @@ def resolve_reference(raw_path: str, skill_dir: Path, repo_root: Path) -> Path |
     _clean_path = raw_path.split("#", 1)[0].strip().replace("\\", "/")
     if not _clean_path or re.match(r"^[a-z]+://", _clean_path):
         return None
-    if _clean_path.startswith(SKILL_DIR_TOKEN):
-        return (skill_dir / _clean_path[len(SKILL_DIR_TOKEN):]).resolve()
+    _first, _separator, _suffix = _clean_path.partition("/")
+    if _separator and _first in SKILL_ROOTS:
+        return (skill_dir / _suffix).resolve()
     _skills_root = skill_dir.parent
     for _prefix in (PLUGIN_ROOT_TOKEN, INSTALLED_SKILLS_PREFIX, "skills/"):
         if not _clean_path.startswith(_prefix):
@@ -238,7 +241,7 @@ def extract_command_paths(text: str, skill_dir: Path, repo_root: Path) -> tuple[
         _raw_path = _match.group("quoted_path") or _match.group(0)
         _normalized_path = _raw_path.replace("\\", "/")
         _path_parts = [part.casefold() for part in _normalized_path.split("/")]
-        _has_explicit_command_prefix = _normalized_path.startswith(COMMAND_PREFIXES) or re.match(r"^[A-Za-z]:/", _normalized_path) is not None
+        _has_explicit_command_prefix = _normalized_path.partition("/")[0] in SKILL_ROOTS or _normalized_path.startswith(COMMAND_PREFIXES) or re.match(r"^[A-Za-z]:/", _normalized_path) is not None
         if not _has_explicit_command_prefix and not any(_part in {"bin", "plugins", "scripts", "tools"} for _part in _path_parts):
             continue
         _resolved_path = resolve_reference(_raw_path, skill_dir, repo_root)
