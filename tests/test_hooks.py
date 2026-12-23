@@ -29,7 +29,8 @@ class SessionStartHookTests(unittest.TestCase):
         payload = json.loads(completed.stdout)["hookSpecificOutput"]
         self.assertEqual(payload["hookEventName"], "SessionStart")
         self.assertIn(manifest()["version"], payload["additionalContext"])
-        self.assertLess(len(payload["additionalContext"]), 1750, "standing rules must stay compact")
+        self.assertLess(len(payload["additionalContext"]), 2300, "standing rules must stay compact")
+        self.assertIn("cleanup checkpoint at task start", payload["additionalContext"], "Cache cleanup must not depend on a Skill trigger")
         self.assertIn("inline closeout", payload["additionalContext"], "memory closeout must not depend on a Skill trigger")
         self.assertLess(elapsed, 5)
 

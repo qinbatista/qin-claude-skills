@@ -63,8 +63,8 @@ python3 -B tools/codex_align.py run      # check now
 
 | Codex mechanism | Claude edition |
 | --- | --- |
-| Global `AGENTS.md` entry rule (~13 KB, always loaded) | SessionStart hook with the standing rules (~1.3 KB) + Skill descriptions (~1 K tokens listing) |
-| `developer_instructions` Cache countdown | Hook reports `Cache/temp-*` runs idle > 24 h at session start |
+| Global `AGENTS.md` entry rule (~13 KB, always loaded) | SessionStart hook with the standing rules (~2.2 KB), including the AI-index gate and the Cache checkpoints + Skill descriptions (~1 K tokens listing) |
+| `developer_instructions` Cache countdown | Standing rule to run the start checkpoint; the hook also reports `Cache/temp-*` runs idle > 24 h at session start |
 | `agents/openai.yaml` picker metadata | `description` + `when_to_use` frontmatter |
 | Codex chat titles (`set_thread_title`) | Session title only where the host offers a control |
 | Automatic Ending chats | Inline closeout in the same session |

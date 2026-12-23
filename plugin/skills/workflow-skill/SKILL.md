@@ -22,26 +22,28 @@ Scripts live in `${CLAUDE_SKILL_DIR}/scripts/` (Python 3.9+, run with `python3 -
 
 Task completion includes releasing what the task acquired. Before writing payloads, make the [unit cleanup plan](references/project-cache-artifact-policy.md#plan-before-producing-files): purpose, what is deleted, final destinations, and any exact retained input with its consumer and end condition. Default to releasing all scratch; no shared pools, convenience backups or speculative copies.
 
-- **Allocate** fresh producer-owned scratch per request or test/build/package unit: `task_artifact_paths.py --project-root ROOT --task-id ID --create` → `ROOT/Cache/temp-<task>-<run>/`. Every generic temporary file, CLI test directory, command output, screenshot or recording without a declared destination goes there — never into ad-hoc `Delivery/`, `Outputs/`, `Recordings/` or `Documentation/GameplayReview/` folders. Reserve `Cache/remote-*` for exact files in a Git-tracked contract with a lasting consumer. Default uncertain output to `temp-*`.
+- **Allocate** fresh producer-owned scratch per request or test/build/package unit: `task_artifact_paths.py --project-root ROOT --task-id ID --create` → `ROOT/Cache/temp-<task>-<run>/`. Every generic temporary file, CLI test directory, command output, screenshot or recording without a declared destination goes there — never into ad-hoc `Delivery/`, `Outputs/`, `Recordings/` or `Documentation/GameplayReview/` folders. Reserve `Cache/remote-*` for exact files in a Git-tracked contract with a lasting consumer and a verified synchronization route. Default uncertain output to `temp-*`. Keep each project's output and tests in its own Cache; a requested generator's required Cache is in scope.
 - **One-off commands**: `task_artifact_paths.py --project-root ROOT --task-id ID --exec PROGRAM ARG...` runs in a registered run with TMP/TMPDIR, XDG, pip and npm caches bound to it and removes it on exit ([disposable CLI directory](references/project-cache-artifact-policy.md#disposable-cli-working-directory)).
 - **Retries** use the allocator's [continuation command](references/project-cache-artifact-policy.md#separate-executions-and-continuation) with the exact previous run.
 - Claude Code's own scratchpad is fine for conversation-only notes that belong to no project; project work keeps scratch in the project Cache so cleanup tools can find it.
 
 ## Cleanup
 
-Run the [cleanup checkpoint](references/cache-cleanup.md#local-index-and-executable-checkpoints) at task start, before each new work unit, at delivery and at finish:
+Run the [cleanup checkpoint](references/cache-cleanup.md#local-index-and-executable-checkpoints) at task start, [before each new request or work unit](references/task-resource-lifecycle.md#task-transition-cleanup-checkpoint), at delivery and at finish. Reclaim confirmed unused predecessors before new scratch, builds, packages or tests under the [standing authorization](#boundaries). A blocked resource stays pending while independent work continues.
 
 ```text
 python3 -B "${CLAUDE_SKILL_DIR}/scripts/task_cache_cleanup.py" checkpoint --project-root ROOT --task-id ID --phase start --apply
 python3 -B "${CLAUDE_SKILL_DIR}/scripts/task_cache_cleanup.py" checkpoint --project-root ROOT --task-id ID --phase delivery --current-run RUN --apply
 ```
 
-- Hand off requested final files to their real owner outside scratch first. After each verified and reported result, run the `delivery` checkpoint immediately and read back absence.
-- Preserve only explicitly requested review/reuse deliverables, exact active or recovery inputs, and holds the user requested in conversation. Never mark a run retained because media was shown in chat.
+- At the current project's start and finish, read its AI-index `cache/README.md` and optional `cache/owners.json`. After cleanup, run Management's `project_ai_index.py cache --project-root ROOT --apply` so the bounded ignored `cache/current.json` lists only current entries. Reference lookups skip cleanup and inventory writes.
+- Process explicit owners first, then completed or obsolete runs and resumable deletions, then the oldest heartbeat. Resolve retention gaps and repair in-scope producers of obsolete or misnamed entries.
+- Hand off requested final files to their real owner outside scratch first. Release consumed packages, exports, worktrees and intermediates through their native owners before delivery cleanup. After each verified and reported result, run the `delivery` checkpoint immediately and read back absence.
+- Preserve only explicitly requested review/reuse deliverables, exact active or recovery inputs, and holds the user requested in conversation. Never mark a run retained because media was shown in chat, for generic reuse or as a backup. Release a hold through its owner after the user ends it.
 - Abandoned runs of other tasks become eligible after 24 idle hours (newest heartbeat or descendant change) and fresh consumer checks. Resume an interrupted deletion only from its unchanged original proof.
 - Before each commit: `task_cache_cleanup.py audit-staged --project-root ROOT`. `Cache/`, `Delivery/`, `Deliver/`, `Recordings/`, `Outputs/` and `Documentation/GameplayReview/` stay unstaged unless the user explicitly asks to commit an exact binary.
 - Close everything else the task opened — processes, background shells, browser tabs, worktrees, simulators — through its owner ([resource lifecycle](references/task-resource-lifecycle.md#clean-up-each-step)), then run the [leftover check](references/ending-resource-audit.md#check-and-reclaim-task-leftovers) before reporting completion.
-- Requested multi-project or whole-computer Cache cleanup: follow [Cache cleanup](references/cache-cleanup.md#select-the-requested-scope). Enumerate exact runs and consumers within the requested scope; release only confirmed disposable Skill-generated support.
+- Requested multi-project or whole-computer Cache cleanup: follow [Cache cleanup](references/cache-cleanup.md#select-the-requested-scope). Enumerate exact runs and consumers within the requested scope; release only confirmed disposable Skill-generated support, including eligible legacy `Cache/temp-*`, and preserve resources with live consumers.
 
 ## Git
 
@@ -81,4 +83,6 @@ For any browser-based test, prefer the built-in browser pane the session provide
 
 ## Boundaries
 
-Preserve unrelated work and user-opened resources. Obtain authorization for actions outside scope, messages to others and irreversible deletions the host requires confirming. Report results with evidence and name any remaining owner and reason.
+Preserve unrelated work, agent-client storage and active, shared or user-opened resources. Obtain authorization for actions outside scope and messages to others. Report results with evidence and name any remaining owner and reason.
+
+Standing authorization covers disposable task Cache, verified download duplicates and cloud files this task generated. Check exact ownership and consumers, hand off required outputs, use the provider's normal recovery flow and read back cleanup. Preserve originals, deliverables, active or shared resources and unrelated files. When a higher-priority rule or the host requires confirmation for an irreversible deletion, ask only for that batch, reuse an unchanged confirmation and report blocked targets.

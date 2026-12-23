@@ -4,6 +4,8 @@ Start at [SKILL.md](../../../plugin/skills/code-skill/SKILL.md) and the selected
 
 For every local edit, including tests and scripts, locate the owner through Management's [code navigation](../../../plugin/skills/management-skill/references/project-ai-index.md#code-navigation). Follow Code's [placement guidance](../../../plugin/skills/code-skill/references/code-writing-philosophy.md#place-code-by-responsibility) when choosing a module, folder or file for a rule, model, script or function. Its [method-boundary guidance](../../../plugin/skills/code-skill/references/code-writing-philosophy.md#choose-method-boundaries-deliberately) covers cohesive operations, parameterized variants, justified extraction and when to propose a refactor.
 
+[production-docker.md](../../../plugin/skills/code-skill/references/production-docker.md) and its [Dockerfile](../../../plugin/skills/code-skill/assets/docker/Dockerfile) own requests that combine production delivery and maximum optimization.
+
 Code owns general writing, structure, lifecycle and side-effect contracts and the Python profile. Prompt owns reusable prompt design. Select the matching language or product Skill for specialized requirements through the Code entry. Preserve supported platform behavior and quiet execution. Use the real affected case for behavior evidence.
 
 Code keeps its release tests in `plugin/skills/code-skill/tests/`. The [project testing Skill](../../../.claude/skills/testing-skill/SKILL.md) owns the registry and the [module-boundary replay](../../../.claude/skills/testing-skill/references/module-boundaries.md). Verify owns acceptance. Workflow owns disposable tool output and process cleanup.

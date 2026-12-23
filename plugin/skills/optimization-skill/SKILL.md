@@ -22,10 +22,11 @@ For repeatable tests, diagnostics or other multi-step work with explicit inputs 
 1. Identify the owner, output and behavior to preserve — order, side effects, cancellation, failures, public contracts. Capture a representative baseline for any performance or preservation claim.
 2. Make the smallest useful authorized change, applying the code or prompt rules and [Management's authoring rules](../management-skill/SKILL.md#authoring-rules) for Skill revisions.
 3. Verify with identical inputs and the smallest real comparison or readback. Use an independent reviewer (the `qin-verifier` subagent) for complex or high-risk changes. Whole-project startup or builds require a request.
-4. Report verified results, measured gains and limits.
+4. Report verified results, measured gains and limits. Finish testing, repair and measurement in the active task, then use [Project Memory's inline closeout](../project-memory-skill/SKILL.md#inline-closeout) and [Workflow's resource audit](../workflow-skill/references/ending-resource-audit.md).
 
 ## Measure
 
+- Compare outputs and the relevant behavior first: order, side effects, errors and cancellation.
 - Comparable inputs, scope, configuration and acceptance criteria on both sides; repeated, preferably alternating trials for speed or cost claims.
 - End-to-end time and resource use, including retry overhead; component timings only explain the totals. For parallel changes, keep deterministic collection and isolated writes and measure the critical path.
 - Measure text size, token use and runtime separately. Count cached input and reasoning output separately without double-counting.

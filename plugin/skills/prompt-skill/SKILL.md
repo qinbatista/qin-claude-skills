@@ -54,7 +54,7 @@ For Claude Code Skills, lead the truncated `description` with the key use case, 
 
 Match image checks to the intended use. A checkerboard is not alpha. Verify actual alpha and file structure when required, alongside any visual fidelity checks. Apply format-specific restrictions only when the receiving asset requires them.
 
-For actual image jobs, verify prompt acceptance on its own. Apply [image generation and closure](../workflow-skill/references/image-generation.md) for delivery, owner synchronization and owned-tab closure.
+For image jobs, verify prompt acceptance on its own. Apply [image generation and closure](../workflow-skill/references/image-generation.md) for native delivery, owner synchronization, account deletion/readback and owned-tab closure.
 
 ## Guardrails
 

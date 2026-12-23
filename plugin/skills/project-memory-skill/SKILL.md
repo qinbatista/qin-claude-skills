@@ -32,7 +32,7 @@ Write durable prose in English, concise, with project-relative paths. Exclude ra
 python3 -B "${CLAUDE_SKILL_DIR}/scripts/obsidian_vault_setup.py" --project-root ROOT --existing-only
 ```
 
-Resolution order: `--vault`, `CLAUDE_OBSIDIAN_VAULT`, the vault open in Obsidian, then `~/Documents/Obsidian/LLM Memory`. With `--existing-only` a missing vault returns `pending` and nothing is created. Create a first vault only when the user asks (`qin-llm-wiki init --vault PATH`); on a replacement computer restore the whole existing vault instead. If the vault is unavailable, skip recall and leave writes pending — no local fallback store.
+Resolution order: `--vault`, `CLAUDE_OBSIDIAN_VAULT`, the vault open in Obsidian, then `~/Documents/Obsidian/LLM Memory`. With `--existing-only` a missing vault returns `pending` and nothing is created; always pass it for read-only work or when external creation is prohibited. When no vault exists at all, run the command without it to generate the first private vault from [qin-llm-wiki](https://github.com/qinbatista/qin-llm-wiki) outside agent-client folders and the project (`--vault PATH` chooses the location, `--source PATH` an offline generator), then report its path and remind the user to back up the whole vault regularly. On a replacement computer restore the whole existing vault instead; a registered vault that is unavailable or syncing stays pending and is never replaced by an empty one. If the vault is unavailable, skip recall and leave writes pending — no local fallback store.
 
 ## Recall before work
 
@@ -56,10 +56,14 @@ python3 -B "${CLAUDE_SKILL_DIR}/scripts/project_knowledge.py" logic  --project-r
 
 Before the final response of project work (including questions and investigations), finish memory in this session:
 
-1. Stage an outcome JSON in the task Cache with module, summary, reason, result, files, actual verification status and evidence, decisions, risks, and `source_hashes` captured at verification time (`ending_memory.snapshot_sources`). Use `memories` entries for precise method or module contracts. Failures and pauses are recorded too: the blocker, partial result, remaining risk and next step, each once.
+1. Stage an outcome JSON in the task Cache with module, summary, reason, result, files, actual verification status and evidence, decisions, risks, and `source_hashes` captured at verification time (`ending_memory.snapshot_sources`). Use `memories` entries for precise method or module contracts. Failures and pauses are recorded too: the blocker, partial result, remaining risk and next step, each once. Give a repeated issue a stable ID with one revision per distinct outcome, and record its resolution explicitly, apart from check status.
 2. Write it: `python3 -B "${CLAUDE_SKILL_DIR}/scripts/ending_memory.py" --outcome OUTCOME.json --project-root ROOT --vault VAULT`. With no eligible facts pass `{"durable": false}` so due synthesis is still checked.
 3. Read back the same-project event and current entry. Report the exact reason for anything pending.
-4. Refresh due project synthesis in the same closeout ([consolidation](references/project-knowledge.md#consolidation-in-ending)).
+4. Consolidate the touched scopes, preserving history and unrelated knowledge, and refresh due project synthesis in the same closeout ([consolidation](references/project-knowledge.md#consolidation-in-ending)).
+5. For every project change, run Management's `project_ai_index.py inspect --phase end --changed-path P`, update and read back the affected index routes even when memory has no new facts, and reconcile root guidance.
+6. After verified handoff, run [Workflow's leftover check](../workflow-skill/references/ending-resource-audit.md#check-and-reclaim-task-leftovers), then refresh the bounded Cache inventory (`project_ai_index.py cache --apply`).
+
+Do routine authorized housekeeping directly and quietly in this session, without separate closeout sessions, automations or workers. Honor first-index consent, read-only limits and holds; leave anything that needs new authorization pending with its reason.
 
 ## Concurrency and safety
 

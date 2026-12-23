@@ -5,6 +5,18 @@ the top entry always equals `plugin/.claude-plugin/plugin.json`.
 
 ## 1.3.2 - 2026-12-21
 
+Aligned with `qin-codex-skills@b3b929c`:
+
+- Route maximum-optimization production Docker work through a tested C++ template (`7b56d1b`)
+- Refresh qin-codex-skills marketplace files (`b3b929c`)
+
+Full comparison of all eight Skills with that release. Restored steps the first port had shortened away:
+
+- Session rules: AI-index gate and Cache cleanup checkpoints load in every session instead of only with Workflow.
+- Workflow: standing cleanup authorization, cleanup order, AI-index Cache inventory refresh and early reclaim before new scratch.
+- Project Memory: first-vault creation, stable issue IDs, and index and Cache steps in the closeout.
+- Verify, Code, Optimization, Prompt and Management: evidence limits, registered CLI runs, closeout links and cross-project audits.
+
 Aligned with `qin-codex-skills@3900d24`:
 
 - Commit and push each scoped Git change immediately and verify the live remote tip (`f21bbfb`)

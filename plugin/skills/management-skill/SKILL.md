@@ -23,7 +23,7 @@ The project AI index is a project-local Skill at `skills/ai-index/` (legacy `.ag
 - No index yet: ask once for consent before reading bootstrap rules and creating the first index (`inspect --allow-bootstrap` after approval). With consent, also add one pointer line to the project CLAUDE.md (create it if absent) so future Claude sessions load the index route automatically.
 - Existing index: repair or extend within editable scope without asking again. Every project change updates and reads back the relevant routes, docs or metadata before delivery.
 - Changes go through a reviewed plan: `project_ai_index.py apply --project-root ROOT --plan PLAN.json --work-dir CACHE_RUN`. When a check reports `compression.status: due`, run [AI Index Compression](references/project-ai-index.md#ai-index-compression).
-- Cache inventory: after cleanup, `project_ai_index.py cache --project-root ROOT --apply` refreshes the bounded ignored `cache/current.json`.
+- Cache inventory: read `cache/README.md` and optional `owners.json` at startup and finish. After cleanup, `project_ai_index.py cache --project-root ROOT --apply` refreshes the bounded ignored `cache/current.json`.
 
 ## Authoring rules
 
@@ -32,6 +32,7 @@ The project AI index is a project-local Skill at `skills/ai-index/` (legacy `.ag
 - Reuse existing capabilities, merge duplicates, retire obsolete instructions, put conditional detail in linked references. Use [blinded ablation](../optimization-skill/references/agent-text-ablation.md) for empirical pruning. Check that shortening preserves routing, behavior, evidence, permissions and failure handling.
 - Deterministic transformations, validation and repeated operations belong in scripts; describe invocation, inputs, outputs and failures in the Skill.
 - One owner per rule: Code owns state and side effects, Verify owns evidence, Workflow owns coordination, Git and resources, Project Memory owns durable knowledge. Link to the owner instead of copying. Promote a rule to a global Skill only with evidence from distinct consumers or an explicit global preference; product-specific facts stay in their project.
+- For a cross-project audit, group checkouts by verified repository and revision and review local differences separately. Extend an existing Skill or reference first, and check helpers, installers, validators and tests for superseded behavior before claiming a fix prevents recurrence.
 
 ## Create or revise a Skill
 
@@ -56,7 +57,7 @@ python3 -B <source>/tools/verify.py       # tests, link checks, plugin validatio
 python3 -B "${CLAUDE_SKILL_DIR}/scripts/skill_pack_status.py"   # installed versions, sources, drift, duplicates
 ```
 
-Updates, rollback and uninstall leave the installed pack's local `Cache/` in place, including independent Git checkouts and user data, and a reinstallation reuses it. Changes take effect in new sessions (or `/reload-plugins`). Receipts and backups live in `~/.claude/qin-skill-packs/`. Inspect `~/.claude/skills` problems (duplicate names, broken links, shadowed plugins) with `skill_root_doctor.py` (read-only unless `--apply`).
+Updates, rollback and uninstall leave the installed pack's local `Cache/` in place, including independent Git checkouts and user data, and a reinstallation reuses it. Changes take effect in new sessions (or `/reload-plugins`). Receipts and backups live in `~/.claude/qin-skill-packs/`. Inspect `~/.claude/skills` problems (duplicate names, broken links, shadowed plugins) with `skill_root_doctor.py` (read-only unless `--apply`); when a task meets duplicates or stale roots, apply the [directory repair workflow](references/skill-directory-repair.md) within its scope. Run installer, candidate and regression work in Workflow's registered runs and close them on success or failure.
 
 ## Upgrade for a new Claude Code version
 
