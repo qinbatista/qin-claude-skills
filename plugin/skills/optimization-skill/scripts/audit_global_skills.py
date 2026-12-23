@@ -110,6 +110,9 @@ def resolve_reference(raw_path, skill_dir, skills_root):
         return None
     if clean_path.rstrip("/") in {"~/.claude/skills", "~/.claude"}:
         return None
+    # Placeholders and user-data locations document a layout; neither is a file this Skill ships.
+    if re.search(r"<[^>]*>", clean_path) or (clean_path.startswith("~/") and not clean_path.startswith("~/.claude/")):
+        return None
     if clean_path.startswith(SKILL_DIRECTORY_TOKENS[0] + "/"):
         return (skill_dir / clean_path[len(SKILL_DIRECTORY_TOKENS[0]) + 1:]).resolve()
     if clean_path.startswith(SKILL_DIRECTORY_TOKENS[1] + "/"):

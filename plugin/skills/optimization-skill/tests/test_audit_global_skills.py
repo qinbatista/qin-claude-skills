@@ -74,6 +74,13 @@ class AuditGlobalSkillsTest(unittest.TestCase):
             self.assertEqual(["missing command/reference path: ~/.claude/skills/check.py", "missing command/reference path: ~/.claude/setup.py"], audit_result["errors"])
             self.assertEqual([], list(home.iterdir()))
 
+    def test_placeholders_and_user_data_locations_are_not_missing_files(self):
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            skills_root = Path(temporary_directory)
+            checked_skill = self.write_skill(skills_root, "checked-skill", "Create `~/.claude/skills/<name>/`, read `~/Documents/Notes/LLM Memory`, then run `~/.claude/skills/absent-check.py`.")
+            audit_result = audit_global_skills.audit_skill(checked_skill, skills_root)
+        self.assertEqual(["missing command/reference path: ~/.claude/skills/absent-check.py"], audit_result["errors"])
+
     def test_markdown_link_followed_by_punctuation_is_a_real_reference(self):
         with tempfile.TemporaryDirectory() as temporary_directory:
             skills_root = Path(temporary_directory)

@@ -16,6 +16,7 @@ Full comparison of all eight Skills with that release. Restored steps the first 
 - Workflow: standing cleanup authorization, cleanup order, AI-index Cache inventory refresh and early reclaim before new scratch.
 - Project Memory: first-vault creation, stable issue IDs, and index and Cache steps in the closeout.
 - Verify, Code, Optimization, Prompt and Management: evidence limits, registered CLI runs, closeout links and cross-project audits.
+- Skill audit: placeholders such as `<name>` and user-data locations no longer count as missing files.
 
 Aligned with `qin-codex-skills@3900d24`:
 
