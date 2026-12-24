@@ -33,6 +33,10 @@ For repeatable tests, diagnostics or other multi-step work with explicit inputs 
 - For a [benchmark handoff](../workflow-skill/references/work-handoffs.md#check-the-combined-result), bind baseline and candidate to the same input, environment and correctness check. If only the candidate used a warm cache, repeat under matched conditions. Report a missed budget with both values and units, and keep the original threshold unless the user changes it.
 - State any missing comparison or independent verification. Do not start unrelated infrastructure to fill an evidence gap.
 
+## Unity package size
+
+For the size of an empty Unity player or how much a package adds on iOS, Android and WebGL (包体大小), read the [measured sizes](references/unity-package-size.md) before building anything.
+
 ## Token and context cost (Claude Code)
 
 | Question | Measure with |

@@ -20,6 +20,7 @@ Manual invocation uses the plugin-qualified name, for example `/qin-claude-skill
 - One task usually needs Task Analyze plus one domain owner plus Verify. Add a second domain only for a real dependency, change or proof.
 - For mixed work, follow the requested result. A review stops at supported findings unless the user asks for changes. For a prompt embedded in code, check the instructions with Prompt, interpolation with Code and the parsed result with Verify. Use [independent assignments](../../workflow-skill/references/work-handoffs.md) only where the work can be separated.
 - Code supplies shared writing rules; Verify supplies evidence standards; Workflow owns resources and Git; Project Memory owns durable knowledge. Link to the owner instead of copying its procedure.
+- For a Unity package size question (包体大小), start with the [measured sizes](../../optimization-skill/references/unity-package-size.md).
 - Language-, platform- or engine-specific packs add their own owners. When the Qin Unity pack (`qin-claude-unity-skill`) is installed, Unity, C# gameplay, Unity UI, assets, effects, animation, testing and performance work routes through its Skills, and every Unity change ends with its runtime cost review. General Skills still own scope, Git, Cache, memory and final reporting.
 - If a matching Skill or pack is not installed, say so once and continue with the project's own workflow.
 

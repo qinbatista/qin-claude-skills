@@ -8,6 +8,8 @@ For a Skill entrypoint audit, compare discovery triggers, required steps, except
 
 For repeatable tests, diagnostics, and multi-step work, select and verify a local command during task design. Reuse existing runners and scripts before considering a maintained helper. [Local execution guidance](../../../plugin/skills/optimization-skill/SKILL.md#run-repeatable-work-locally)
 
+[unity-package-size.md](../../../plugin/skills/optimization-skill/references/unity-package-size.md) is a short copy of the Unity pack's `unity-code-skill/references/package-size.md`. Change the Unity pack first and keep both equal.
+
 Keep changes within the requested scope. Preserve order, side effects, cancellation, failures and public contracts. Capture comparable baseline/output evidence for claimed gains; fewer words or repetition alone does not justify broader changes. One-off measurements use the current project Cache, and Ending never benchmarks or repairs the product. `validate_script` checks Python in memory and puts native AppleScript compiler output in an explicitly bound project Cache task run.
 
 Tests live in `plugin/skills/optimization-skill/tests/` and the [project registry](../../../.claude/skills/testing-skill/SKILL.md). Use Management for Skill ownership/consolidation and Verify for measured acceptance. Load Code or Prompt only when that actual source type is affected.
